@@ -1,0 +1,65 @@
+// V5.3: canonical synthetic station node-breaker graph, reduced DC model.
+function model(){
+ const m={buses:geoData.buses.map(b=>({...b})),edges:geoData.edges.map(e=>({...e})),nodes:{},devices:{},stations:{},ports:{}};
+ const node=(s,id,p=0,source=false)=>{const n=s.id+"/"+id;m.nodes[n]={id:n,kv:s.kv,x:s.x,p,source};return n};
+ const dev=(s,g,name,type,a,b,closed=true)=>{const id=s.id+"/"+g.id+"/"+name;m.devices[id]={id,name,type,a,b,closed,station:s.id,group:g.id,requires:[]};g.devices.push(id);return id};
+ const req=(id,cb)=>m.devices[id].requires=cb;
+ function chain(s,g,name,a,b){const n1=node(s,g.id+"/"+name+"/1"),n2=node(s,g.id+"/"+name+"/2");const d1=dev(s,g,"DS-"+name+"A","DS",a,n1),cb=dev(s,g,"CB-"+name,"CB",n1,n2),d2=dev(s,g,"DS-"+name+"B","DS",n2,b);req(d1,[cb]);req(d2,[cb]);return {a,b,n1,n2,d1,cb,d2}}
+ function port(s,g,e,tap,slot,requires){if(!e)return null;const n=node(s,g.id+"/terminal"+slot),ds=dev(s,g,"DS-L"+slot,"DS",tap,n),es=dev(s,g,"ES-L"+slot,"ES",n,null,false);req(ds,requires);req(es,[ds]);const p={edge:e.id,station:s.id,group:g.id,slot,node:n,tap,ds,es,remote:e.a===s.id?e.b:e.a};(m.ports[e.id]??={})[s.id]=p;return p}
+ for(const s of m.buses){const A=node(s,"BUS-A",s.p,s.source),B=node(s,"BUS-B"),st=m.stations[s.id]={id:s.id,kv:s.kv,A,B,groups:[]};const edges=m.edges.filter(e=>e.a===s.id||e.b===s.id).sort((a,b)=>Number(a.id.startsWith("TR"))-Number(b.id.startsWith("TR"))||a.id.localeCompare(b.id));
+  if(s.kv===500){for(let i=0;i<edges.length;i+=2){const g={id:"B"+String(i/2+1).padStart(2,"0"),type:"diameter",devices:[],ports:[]};st.groups.push(g);const t1=node(s,g.id+"/T1"),t2=node(s,g.id+"/T2");g.chain=[chain(s,g,"01",A,t1),chain(s,g,"02",t1,t2),chain(s,g,"03",t2,B)];const spareTop=!edges[i+1]&&edges[i].id.startsWith("TR");g.ports=[port(s,g,spareTop?null:edges[i],t1,1,[g.chain[0].cb,g.chain[1].cb]),port(s,g,spareTop?edges[i]:edges[i+1],t2,2,[g.chain[1].cb,g.chain[2].cb])];}}
+  else{for(let i=0;i<edges.length;i++){const g={id:"B"+String(i+1).padStart(2,"0"),type:"feeder",devices:[],ports:[]};st.groups.push(g);const j=node(s,g.id+"/selector"),t=node(s,g.id+"/tap"),da=dev(s,g,"DS-A","DS",A,j),db=dev(s,g,"DS-B","DS",B,j,false),cb=dev(s,g,"CB-01","CB",j,t);req(da,[cb]);req(db,[cb]);g.selector={da,db,cb,j,t};g.ports=[port(s,g,edges[i],t,1,[cb])];}
+   const g={id:"C01",type:"coupler",devices:[],ports:[]};st.groups.push(g);g.chain=[chain(s,g,"01",A,B)];}
+ }
+ return m;
+}
+function topology(m){
+ const parent=Object.fromEntries(Object.keys(m.nodes).map(id=>[id,id]));
+ const root=id=>{while(parent[id]!==id){parent[id]=parent[parent[id]];id=parent[id]}return id};
+ for(const d of Object.values(m.devices))if(d.type!=="ES"&&d.closed){const a=root(d.a),b=root(d.b);if(a!==b)parent[b]=a}
+ const roots=Object.fromEntries(Object.keys(parent).map(id=>[id,root(id)])),buses=new Map();
+ for(const n of Object.values(m.nodes)){const id=roots[n.id];let b=buses.get(id);if(!b){b={id,kv:n.kv,x:n.x,p:0,source:false};buses.set(id,b)}b.p+=n.p;b.source||=n.source;}
+ const edges=m.edges.map(e=>({...e,a:roots[m.ports[e.id][e.a].node],b:roots[m.ports[e.id][e.b].node],aClosed:true,bClosed:true,aDS:true,bDS:true,ground:false}));
+ return {roots,buses:[...buses.values()],edges};
+}
+function solveReduced(m,t=0){
+ const bus=new Map(m.buses.map(b=>[b.id,b])), adj=new Map(m.buses.map(b=>[b.id,[]]));const active=m.edges.filter(e=>e.aClosed&&e.bClosed&&e.aDS&&e.bDS&&!e.ground);
+ for(const e of active){adj.get(e.a).push(e.b);adj.get(e.b).push(e.a)}
+ const seen=new Set(),theta={},live={},inj={},flows={},islands=[];
+ for(const b of m.buses){if(seen.has(b.id))continue;let q=[b.id];seen.add(b.id);for(let i=0;i<q.length;i++)for(const n of adj.get(q[i]))if(!seen.has(n)){seen.add(n);q.push(n)}
+ const sources=q.filter(id=>bus.get(id).source),slack=sources[0], energized=!!slack;for(const id of q){live[id]=energized;theta[id]=0;const v=bus.get(id);inj[id]=energized?v.p*(v.p<0?1+.025*Math.sin(t/18+(v.x/300)):1):0}
+ if(energized){inj[slack]=-q.filter(id=>id!==slack).reduce((s,id)=>s+inj[id],0);const ids=q.filter(id=>id!==slack), idx=new Map(ids.map((id,i)=>[id,i])),n=ids.length;
+ const a=ids.map((id,i)=>Array.from({length:n+1},(_,j)=>j===n?inj[id]/1000:0));
+ for(const e of active){if(!q.includes(e.a)||!q.includes(e.b))continue;const i=idx.get(e.a),j=idx.get(e.b),y=1/e.x;if(i!==undefined){a[i][i]+=y;if(j!==undefined)a[i][j]-=y}if(j!==undefined){a[j][j]+=y;if(i!==undefined)a[j][i]-=y}}
+ for(let i=0;i<n;i++){let k=i;for(let j=i+1;j<n;j++)if(Math.abs(a[j][i])>Math.abs(a[k][i]))k=j;[a[i],a[k]]=[a[k],a[i]];const p=a[i][i];if(Math.abs(p)<1e-10)throw Error("Singular island");for(let j=i;j<=n;j++)a[i][j]/=p;for(let r=0;r<n;r++)if(r!==i){const f=a[r][i];for(let j=i;j<=n;j++)a[r][j]-=f*a[i][j]}}
+ ids.forEach((id,i)=>theta[id]=a[i][n]);}
+ islands.push({ids:q,energized,slack});
+ }
+ for(const e of m.edges){const a=bus.get(e.a),b=bus.get(e.b),mw=e.aClosed&&e.bClosed&&e.aDS&&e.bDS&&!e.ground&&live[e.a]&&live[e.b]?(theta[e.a]-theta[e.b])/e.x*1000:0;const energized=(e.aClosed&&e.aDS&&live[e.a])||(e.bClosed&&e.bDS&&live[e.b]);const state=e.ground?"grounded":energized?"live":"off";const amps=kv=>Math.abs(mw)*1000/(Math.sqrt(3)*kv*.98);flows[e.id]={mw,state,ia:amps(a.kv),ib:amps(b.kv)};}
+ const residual=Math.max(...m.buses.map(b=>Math.abs(inj[b.id]-m.edges.reduce((s,e)=>s+(e.a===b.id?flows[e.id].mw:e.b===b.id?-flows[e.id].mw:0),0))));
+ return {live,flows,inj,islands,residual};
+}
+
+function solve(m,t=0){
+ const topo=topology(m),res=solveReduced(topo,t),states={},groundRoots=new Set();
+ const adj=new Map(topo.buses.map(b=>[b.id,[]]));
+ for(let i=0;i<topo.edges.length;i++){const e=topo.edges[i],orig=m.edges[i],a=m.nodes[m.ports[e.id][orig.a].node],b=m.nodes[m.ports[e.id][orig.b].node];if(a.kv===b.kv){adj.get(e.a).push(e.b);adj.get(e.b).push(e.a)}}
+ const q=[];for(const d of Object.values(m.devices))if(d.type==="ES"&&d.closed){const r=topo.roots[d.a];if(!groundRoots.has(r)){groundRoots.add(r);q.push(r)}}
+ for(let i=0;i<q.length;i++)for(const r of adj.get(q[i]))if(!groundRoots.has(r)){groundRoots.add(r);q.push(r)}
+ for(const [id,r] of Object.entries(topo.roots))states[id]=groundRoots.has(r)?"grounded":res.live[r]?"live":"off";
+ const live={},flows={};for(const st of Object.values(m.stations))live[st.id]=states[st.A]==="live"||states[st.B]==="live";
+ for(const e of m.edges){const a=states[m.ports[e.id][e.a].node],b=states[m.ports[e.id][e.b].node];flows[e.id]={...res.flows[e.id],state:a==="grounded"||b==="grounded"?"grounded":a==="live"||b==="live"?"live":"off",aState:a,bState:b}}
+ return {...res,live,flows,states,conflict:[...groundRoots].some(r=>res.live[r]),reducedNodes:topo.buses.length};
+}
+function checkCommand(m,id,on){
+ const d=m.devices[id];if(!d||typeof on!=="boolean")return "Unknown equipment";
+ if(d.closed===on)return "Already in requested position";
+ if(d.type==="DS"&&d.requires.some(k=>m.devices[k].closed))return "Associated breaker(s) must be OPEN (training interlock)";
+ if(on&&d.type!=="ES"){const s=solve(m).states;if(s[d.a]==="grounded"||s[d.b]==="grounded")return "Grounded terminal";}
+ if(d.type==="ES"&&on){if(d.requires.some(k=>m.devices[k].closed))return "Local disconnector must be OPEN";if(solve(m).states[d.a]==="live")return "Terminal remains energized";}
+ if(on){d.closed=true;try{if(solve(m).conflict)return "Grounded section would be energized"}finally{d.closed=false}}
+ return "";
+}
+function command(m,id,on){if(checkCommand(m,id,on))return false;m.devices[id].closed=on;return true}
+function selectCommand(m,id,on,now){const error=checkCommand(m,id,on);return error?{error}:{id,on,expires:now+15000}}
+function operateCommand(m,selection,now){if(!selection)return "No selection";if(now>=selection.expires)return "Selection timeout";const error=checkCommand(m,selection.id,selection.on);return error||(!command(m,selection.id,selection.on)?"Operation rejected":"")}
