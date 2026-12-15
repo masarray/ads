@@ -10,7 +10,7 @@ try{
  await page.locator('[data-station="J"]').click();await page.locator('#bayTabs [data-bay="B01"]').waitFor();
  await mkdir('showroom-evidence',{recursive:true});await page.screenshot({path:'showroom-evidence/station-J.png'});
  await page.locator('#bayTabs [data-bay="B01"]').click();await page.screenshot({path:'showroom-evidence/bay-J-B01.png'});
- await page.locator('rect[data-device="J/B01/CB-01"]').first().click();
+ await page.locator('rect[data-device="J/B01/CB-01"]').last().click();
  await page.locator('[data-select="open"]').click();await page.locator('#confirm').click();await page.locator('.sbo-status').filter({hasText:'SUCCESS'}).waitFor();
  await page.screenshot({path:'showroom-evidence/sbo.png'});await page.locator('#closeDetail').click();
  for(const id of await page.evaluate(()=>m.buses.map(b=>b.id))){
