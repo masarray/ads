@@ -335,8 +335,14 @@ function placeSbo(){
  if(!anchor){closeDetail();return}
  anchor.classList.add("selected-equipment");const r=anchor.getBoundingClientRect(),main=panel.parentElement.getBoundingClientRect(),w=panel.offsetWidth,h=panel.offsetHeight,px=r.left-main.left,py=r.top-main.top,gap=14;
  const point=canvas.createSVGPoint();point.x=1390;point.y=0;const rightBound=page==="bay"?point.matrixTransform(canvas.getScreenCTM()).x-main.left:main.width;
- const preferRight=px+r.width+gap+w<=rightBound-8||px-gap-w<8;let x=preferRight?px+r.width+gap:px-gap-w,y=py+(r.height-h)/2;
- point.x=0;point.y=56;const topBound=Math.max(8,point.matrixTransform(canvas.getScreenCTM()).y-main.top);x=Math.max(8,Math.min(main.width-w-8,x));y=Math.max(Math.min(topBound,main.height-h-8),Math.min(main.height-h-8,y));panel.style.left=x+"px";panel.style.top=y+"px"
+ const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+ point.x=0;point.y=56;const topBound=Math.max(8,point.matrixTransform(canvas.getScreenCTM()).y-main.top),y=clamp(py+(r.height-h)/2,Math.min(topBound,main.height-h-8),main.height-h-8);
+ const equipment=[...canvas.querySelectorAll("rect[data-device]")].filter(el=>el!==anchor).map(el=>{const q=el.getBoundingClientRect();return {x:q.left-main.left,y:q.top-main.top,w:q.width,h:q.height}});
+ const right=px+r.width+gap,left=px-gap-w;
+ const score=x=>{const overlap=(q)=>Math.max(0,Math.min(x+w,q.x+q.w)-Math.max(x,q.x))*Math.max(0,Math.min(y+h,q.y+q.h)-Math.max(y,q.y));return equipment.reduce((a,q)=>a+overlap(q),0)};
+ const candidates=[right,left].filter(x=>x>=8&&x+w<=Math.min(main.width,rightBound)-8);
+ const x=candidates.length?candidates.reduce((best,v)=>score(v)<score(best)?v:best):clamp(right,8,main.width-w-8);
+ panel.style.left=x+"px";panel.style.top=y+"px"
 }
 function faceplate(){
  if(!detail||!m.devices[deviceKey])return;
