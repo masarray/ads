@@ -1,7 +1,7 @@
-name: Showroom V5.3 acceptance
+name: Showroom SLD acceptance
 on:
   push:
-    branches: [showroom-v5.3-parity]
+    branches: [showroom-v5.3-parity, showroom-v54-ibt]
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,10 +26,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: V5.3-showroom-visual-evidence
+          name: showroom-visual-evidence
           path: showroom-evidence/
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         with:
-          name: V5.3-standalone-preview
+          name: showroom-standalone-preview
           path: public/showroom/
