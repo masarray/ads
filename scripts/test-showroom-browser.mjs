@@ -16,7 +16,7 @@ try{
   if(await page.locator('[data-ibt="'+tr.id+'"]').count()!==1)throw Error(tr.id+' missing or duplicate IBT');
   await page.locator('#bayTabs [data-bay="'+await page.evaluate(()=>G().id)+'"]').click();
   if(!await page.locator('[data-ibt="'+tr.id+'"]').count())throw Error(tr.id+' missing from diameter');if(!await page.locator('[data-regulator="'+tr.id+'"]').count())throw Error('Missing regulator '+tr.id);
-  if(tr.id==='TR01'){await page.screenshot({path:'showroom-evidence/bay-IBT.png'});await page.locator('[data-tap="TR01"][data-dir="1"]').click();if(await page.evaluate(()=>m.regulators.TR01.tap)!==1)throw Error('Tap raise');await page.locator('[data-avr="TR01"][data-mode="AUTO"]').click();if(await page.evaluate(()=>m.regulators.TR01.mode)!=='AUTO')throw Error('AVR mode');await page.screenshot({path:'showroom-evidence/bay-IBT-avr.png'})}
+  if(tr.id==='TR01'){await page.screenshot({path:'showroom-evidence/bay-IBT.png'});await page.locator('[data-tap="TR01"][data-dir="1"]').click();if(await page.evaluate(()=>m.regulators.TR01.tap)!==1)throw Error('Tap raise');await page.locator('[data-avr="TR01"][data-mode="AUTO"]').click();if(await page.evaluate(()=>m.regulators.TR01.mode)!=='AUTO')throw Error('AVR mode');await page.screenshot({path:'showroom-evidence/bay-IBT-avr.png'});await page.locator('[data-trend="TR01"][data-terminal="j150"]').click();if(await page.evaluate(()=>trendTerminal)!=='j150')throw Error('Wrong secondary trend terminal');await page.locator('#closeDrawer').click()}
  }
  await page.evaluate(()=>openStation('J'));await page.locator('#bayTabs [data-bay="B01"]').click();
  await page.locator('#bayTabs [data-bay="B01"]').click();await page.screenshot({path:'showroom-evidence/bay-J-B01.png'});
@@ -39,7 +39,7 @@ try{
   }
  }
  if(errors.length)throw Error(errors.join('\n'));
- await page.evaluate(()=>openStation("j150"));await page.screenshot({path:'showroom-evidence/station-150.png'});
+ await page.evaluate(()=>openStation("j150"));await page.screenshot({path:'showroom-evidence/station-150.png'});await page.locator('#bayTabs [data-bay="C01"]').click();await page.screenshot({path:'showroom-evidence/bay-coupler.png'});
  await page.setViewportSize({width:1280,height:720});await page.evaluate(()=>openStation('J'));await page.screenshot({path:'showroom-evidence/station-720p.png'});await page.locator('#bayTabs [data-bay="B03"]').click();await page.screenshot({path:'showroom-evidence/bay-IBT-720p.png'});
  if(errors.length)throw Error(errors.join('\n'));console.log('All station/bay routes, SBO selection/execute persistence and screenshots passed');
 }finally{await browser.close()}
