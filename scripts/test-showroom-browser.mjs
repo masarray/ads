@@ -2,7 +2,39 @@ import {createRequire} from 'node:module';
 import {mkdir} from 'node:fs/promises';
 const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.SHOWROOM_PLAYWRIGHT);
-async function meterCheck(page){const result=await page.evaluate(()=>{const issues=[],cards=[...document.querySelectorAll('[data-measurement]')];if(!cards.length)issues.push('no meter');for(const card of cards){const glass=card.querySelector('.meter-glass');if(getComputedStyle(glass).fill!=='rgb(0, 0, 0)')issues.push('glass not black');const columns=new Map();for(const r of card.querySelectorAll('[data-reading]')){const v=r.querySelector('.meter-value'),u=r.querySelector('.meter-unit'),str=v.textContent;if(!/^(?:-?\d+\.\d{2}|—)$/.test(str))issues.push('precision '+str);if(!u.textContent.trim()||u.getAttribute('text-anchor')!=='start'||v.getAttribute('text-anchor')!=='end'||Number(u.getAttribute('x'))-Number(v.getAttribute('x'))!==6)issues.push('anchor');if(!getComputedStyle(v).fontFamily.includes('Doto')||!getComputedStyle(u).fontFamily.includes('Inter'))issues.push('font');const vb=v.getBBox(),ub=u.getBBox();if(vb.x+vb.width>ub.x+.5)issues.push('unit overlap');if(str.includes('.')){const dot=v.getStartPositionOfChar(str.indexOf('.')).x,key=v.getAttribute('x');if(columns.has(key)&&Math.abs(columns.get(key)-dot)>.7)issues.push('decimal alignment');columns.set(key,dot)}}}for(const t of document.querySelectorAll('#canvas text'))if(!t.closest('[data-measurement]')&&getComputedStyle(t).fontFamily.includes('Doto'))issues.push('Doto outside meter');return issues});if(result.length)throw Error(result.join('; '))}
+async function meterCheck(page){
+ const issues=await page.evaluate(()=>{
+  const issues=[],cards=[...document.querySelectorAll('[data-measurement]')];if(!cards.length)issues.push('no meter');
+  const lum=rgb=>{const v=rgb.match(/[\d.]+/g).slice(0,3).map(x=>{x=Number(x)/255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4});return v[0]*.2126+v[1]*.7152+v[2]*.0722};
+  const contrast=(a,b)=>(Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+  const canvasBg=lum(getComputedStyle(document.querySelector('main')).backgroundColor);
+  for(const card of cards){
+   const glass=card.querySelector('.meter-glass'),bg=lum(getComputedStyle(glass).fill),surface=contrast(bg,canvasBg);
+   if(surface<1.05||surface>1.35||bg<=canvasBg)issues.push('meter surface too dominant or too dark');
+   const sc=[...card.querySelectorAll('[data-meter-scalar]')];
+   if(sc.map(e=>e.dataset.meterScalar).join(',')!=='P,Q,S,f,PF')issues.push('aggregate order');
+   const coords=Object.fromEntries(sc.map(g=>{const n=g.querySelector('.measure-muted');return [g.dataset.meterScalar,{x:+n.getAttribute('x'),y:+n.getAttribute('y')}]}));
+   if(sc.length===5){const {P,Q,S,f,PF}=coords,cur=card.querySelector('[data-meter-phase="Current"] .meter-value'),gap=P.y-Number(cur.getAttribute('y'));
+    if(P.x!==Q.x||Q.x!==S.x||f.x!==PF.x||f.x-P.x!==240||P.y!==f.y||Q.y!==PF.y||Q.y-P.y!==31||S.y-Q.y!==31||gap<35)issues.push('scalar hierarchy / spacing');
+    const divider=card.querySelector('.meter-section-rule');if(!divider||divider.getBBox().y<=Number(cur.getAttribute('y'))||divider.getBBox().y>=P.y)issues.push('section divider');
+    for(const group of sc){const label=group.querySelector('.measure-muted'),value=group.querySelector('.meter-value');if(label.getBBox().x+label.getBBox().width>value.getBBox().x)issues.push('scalar label/value overlap')}
+   }
+   const columns=new Map();
+   for(const r of card.querySelectorAll('[data-reading]')){
+    const v=r.querySelector('.meter-value'),u=r.querySelector('.meter-unit'),str=v.textContent;
+    if(!/^(?:-?\d+\.\d{2}|—)$/.test(str))issues.push('precision '+str);
+    if(!u.textContent.trim()||u.getAttribute('text-anchor')!=='start'||v.getAttribute('text-anchor')!=='end'||Number(u.getAttribute('x'))-Number(v.getAttribute('x'))!==6)issues.push('anchor');
+    if(!getComputedStyle(v).fontFamily.includes('Doto')||!getComputedStyle(u).fontFamily.includes('Inter'))issues.push('font');
+    if(getComputedStyle(v).filter!=='none'||contrast(lum(getComputedStyle(v).fill),bg)<7||contrast(lum(getComputedStyle(u).fill),bg)<4.5)issues.push('meter readability/glow');
+    const vb=v.getBBox(),ub=u.getBBox();if(vb.x+vb.width>ub.x+.5)issues.push('unit overlap');
+    if(str.includes('.')){const dot=v.getStartPositionOfChar(str.indexOf('.')).x,key=v.getAttribute('x');if(columns.has(key)&&Math.abs(columns.get(key)-dot)>.7)issues.push('decimal alignment');columns.set(key,dot)}
+   }
+   for(const n of card.querySelectorAll('.measure-muted,.measure-phase'))if(contrast(lum(getComputedStyle(n).fill),bg)<4.5)issues.push('label contrast');
+  }
+  for(const t of document.querySelectorAll('#canvas text'))if(!t.closest('[data-measurement]')&&getComputedStyle(t).fontFamily.includes('Doto'))issues.push('Doto outside meter');
+  return issues
+ });if(issues.length)throw Error(issues.join('; '))
+}
 const browser=await chromium.launch({headless:true});
 try{
  const page=await browser.newPage({viewport:{width:1920,height:1080}});
