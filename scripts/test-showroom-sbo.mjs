@@ -5,3 +5,5 @@ new Function(engine+'\n'+html.split('<script>')[1].split('</script>')[0]);
 await import('./test-station-engine.mjs');
 
 await import('./test-soe-journal.mjs');
+
+await import('./test-bay-measurements.mjs');
