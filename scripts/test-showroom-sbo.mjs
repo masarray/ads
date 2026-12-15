@@ -3,3 +3,5 @@ const html=fs.readFileSync(new URL('../public/showroom/index.html',import.meta.u
 const engine=fs.readFileSync(new URL('../public/showroom/station-engine.js',import.meta.url),'utf8');
 new Function(engine+'\n'+html.split('<script>')[1].split('</script>')[0]);
 await import('./test-station-engine.mjs');
+
+await import('./test-soe-journal.mjs');
