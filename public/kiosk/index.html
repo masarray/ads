@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SCADA Showroom</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#10161c;color:#dce6ed;font:14px system-ui,sans-serif}body{display:grid;grid-template-rows:32px 1fr}header{display:flex;align-items:center;gap:5px;background:#1a242c;padding:2px 8px;border-bottom:1px solid #34414a}header button{font:inherit;color:#dce6ed;background:#24313a;border:1px solid #45535d;border-radius:3px;padding:4px 12px;cursor:pointer}header button:hover{border-color:#79dfd1}header span{margin-left:auto;font-size:11px;color:#79dfd1}iframe{width:100%;height:100%;min-height:0;border:0;background:#10161c}#present{position:fixed;inset:0;z-index:100;background:#10161c;display:none;align-items:center;justify-content:center;overflow:hidden;cursor:pointer}#present.active{display:flex}#slide{width:100%;height:100%;object-fit:contain;pointer-events:none}#fallback{display:none;text-align:center;padding:48px}#fallback h1{font-size:clamp(32px,5vw,90px);font-weight:500;margin:0 0 24px}#fallback p{color:#a4b6c2;font-size:clamp(18px,2vw,32px)}#wake{position:absolute;bottom:0;left:0;right:0;text-align:center;background:#10161cda;padding:10px;color:#dce6ed;font-size:13px;pointer-events:none}
+</style></head><body><header><button id="sas">SAS / Java Grid</button><button id="ads">ADS</button><button id="show">Presentation</button><span>SHOWROOM &nbsp; / &nbsp; SIMULATION &nbsp; / &nbsp; LOCAL</span></header><iframe id="hmi" title="SCADA HMI" src="/showroom/"></iframe>
+<div id="present" role="button" aria-label="Return to HMI" tabindex="0"><img id="slide" alt=""><div id="fallback"><h1>Power System Automation</h1><p>SAS · Adaptive Defense Scheme · Interactive showroom</p><p>Offline engineering simulation</p></div><div id="wake">Touch or click to return to the live HMI</div></div>
+<script>
+"use strict";
+const el=id=>document.getElementById(id),frame=el("hmi"),overlay=el("present"),slide=el("slide"),fallback=el("fallback");
+let last=performance.now(),showing=false,generation=0,deck=[],position=0,slideTimer=0,idleSeconds=120,slideSeconds=12;
+function validSeconds(v,def,min,max){return Number.isFinite(v)?Math.max(min,Math.min(max,v)):def;}
+function activity(){if(!showing)last=performance.now();}
+const events=["pointerdown","pointermove","wheel","keydown","touchstart"];
+for(const event of events)window.addEventListener(event,activity,{capture:true,passive:true});
+frame.addEventListener("load",()=>{activity();try{for(const event of events)frame.contentDocument.addEventListener(event,activity,{capture:true,passive:true});}catch{}});
+async function readPlaylist(){try{const r=await fetch("/kiosk/slides/playlist.json",{cache:"no-store"});if(!r.ok)throw Error("playlist unavailable");const cfg=await r.json();idleSeconds=validSeconds(cfg.idleSeconds,120,10,86400);slideSeconds=validSeconds(cfg.slideSeconds,12,3,300);return (Array.isArray(cfg.slides)?cfg.slides:[]).filter(s=>typeof s==="string"&&/^[a-zA-Z0-9_-]+\/[a-zA-Z0-9_.-]+\.(png|jpg|jpeg|webp|svg)$/i.test(s)).slice(0,200);}catch{return [];}}
+function draw(){if(!showing)return;if(!deck.length){slide.style.display="none";fallback.style.display="block";return;}fallback.style.display="none";slide.style.display="block";slide.src="/kiosk/slides/"+deck[position++%deck.length];}
+slide.addEventListener("error",()=>{slide.style.display="none";fallback.style.display="block";});
+async function present(){if(showing)return;showing=true;const ticket=++generation;overlay.classList.add("active");frame.style.visibility="hidden";overlay.focus({preventScroll:true});deck=[];draw();const next=await readPlaylist();if(!showing||ticket!==generation)return;deck=next;position=0;draw();slideTimer=setInterval(draw,slideSeconds*1000);}
+function wake(e){if(!showing)return;if(e){e.preventDefault();e.stopImmediatePropagation();}showing=false;generation++;clearInterval(slideTimer);overlay.classList.remove("active");frame.style.visibility="visible";last=performance.now();el("sas").focus({preventScroll:true});}
+overlay.addEventListener("click",wake);overlay.addEventListener("keydown",wake);
+el("sas").onclick=()=>{frame.src="/showroom/";activity();};el("ads").onclick=()=>{frame.src="/app/";activity();};el("show").onclick=present;
+readPlaylist();setInterval(()=>{if(!showing&&performance.now()-last>=idleSeconds*1000)present();},500);
+</script></body></html>
