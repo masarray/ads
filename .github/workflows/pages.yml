@@ -37,11 +37,14 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      - name: Verify showroom SBO and power flow
+        run: node scripts/test-showroom-sbo.mjs
+
       - name: Build for GitHub Pages
         run: pnpm build:github
 
       - name: Verify GitHub Pages routes
-        run: test -f dist/index.html && test -f dist/app/index.html && test -f dist/404.html && grep -q '/ads/assets/' dist/app/index.html
+        run: test -f dist/index.html && test -f dist/app/index.html && test -f dist/404.html && test -f dist/showroom/index.html && grep -q '/ads/assets/' dist/app/index.html
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
