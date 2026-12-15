@@ -1,0 +1,50 @@
+name: Raspberry Pi Showroom Package
+
+on:
+  push:
+    branches: [showroom-v5-geographic]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.23.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:local
+      - name: Check and stage offline package
+        run: |
+          test -f dist/app/index.html
+          test -f dist/showroom/index.html
+          test -f dist/kiosk/index.html
+          for s in deployment/raspberry-pi/*.sh; do bash -n "$s"; done
+          python3 -m py_compile deployment/raspberry-pi/*.py
+          node --input-type=commonjs -e 'const fs=require("fs"); for(const p of ["dist/showroom/index.html","dist/kiosk/index.html"]) { const s=fs.readFileSync(p,"utf8").match(/<script>([\s\S]*?)<\/script>/); if(!s) throw Error(p); new Function(s[1]); }'
+          mkdir -p package/www
+          cp -a dist/. package/www/
+          cp deployment/raspberry-pi/{install.sh,launch.sh,serve.py,import-slides.py,scada-showroom.service,README.txt} package/
+          cp LICENSE package/
+          printf '%s\n' "$GITHUB_SHA" > package/SOURCE-COMMIT.txt
+      - name: Smoke test local routes
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory package/www >/tmp/showroom-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for i in $(seq 1 15); do curl -fsS http://127.0.0.1:8765/kiosk/ >/dev/null && break; sleep 1; done
+          for route in kiosk/ showroom/ app/; do curl -fsS "http://127.0.0.1:8765/$route" >/dev/null; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SCADA-SHOWROOM-RASPBERRY-PI
+          path: package/
+          if-no-files-found: error
+          retention-days: 30
