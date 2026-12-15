@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SCADA / EMS Showroom V5.7</title><style>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SCADA / EMS Showroom V5.8</title><style>
 :root{color-scheme:dark;font:14px system-ui,sans-serif;background:#10161c;color:#e7edf2}*{box-sizing:border-box}body{margin:0;height:100dvh;display:grid;grid-template-rows:52px 44px 1fr 110px;overflow:hidden}header,nav,footer{background:#1a242c;display:flex;align-items:center;gap:12px;padding:8px 18px;border-bottom:1px solid #34414a}header strong{font-size:21px}header .context{font-size:19px;font-weight:600;margin-left:28px}header .status{margin-left:auto;color:#79dfd1}button,a{font:inherit;color:#e7edf2;background:#24313a;border:1px solid #45535d;border-radius:4px;padding:7px 12px;text-decoration:none;cursor:pointer}button:hover,a:hover{border-color:#79dfd1}button:disabled{opacity:.4;cursor:not-allowed}nav{gap:6px;background:#151e25}nav .spacer{flex:1}main{position:relative;overflow:hidden;background:#10161c}svg{width:100%;height:100%;display:block;touch-action:none;user-select:none}svg text{fill:#dce6ed;font:16px system-ui;pointer-events:none}svg .small{font-size:13px;fill:#a7b5c0}svg .numeric{font:17px ui-monospace,monospace;fill:#fff}svg .title{font-size:23px;font-weight:600}svg .hit{cursor:pointer}svg .hit:hover{filter:brightness(1.3)}svg .land{fill:#26343b;stroke:#65767e;stroke-width:1.4}svg .geoLabel{font:15px system-ui;fill:#81949e;letter-spacing:1.5px}svg .mapLabel{font:11px system-ui;fill:#d9e3e8;paint-order:stroke;stroke:#10161c;stroke-width:3px;stroke-linejoin:round}svg .small{paint-order:stroke;stroke:#10161c;stroke-width:2px;stroke-linejoin:round}svg .grid{stroke:#26353c;stroke-width:1}#details{display:none;position:absolute;right:18px;top:60px;width:330px;background:#202c35;border:1px solid #53716e;border-radius:7px;padding:16px;box-shadow:0 12px 30px #0008}#details.open{display:block}#details h3{margin:0 0 10px}#details .line{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #35434c}#details .actions{display:flex;gap:5px;flex-wrap:wrap;margin-top:12px}footer{display:block;overflow:hidden;padding:5px 18px}footer .row{display:grid;grid-template-columns:170px 200px 1fr;gap:14px;font:13px ui-monospace,monospace;padding:4px 0;border-bottom:1px solid #34414a}.warn{color:#f2bd69}.mono{font-family:ui-monospace,monospace}#drawer{position:absolute;left:15px;bottom:12px;background:#1a252eee;border:1px solid #34444e;padding:10px;max-width:75%;display:none}#drawer.open{display:block}#drawer svg{width:520px;height:130px}#drawer table{border-collapse:collapse;font:13px ui-monospace,monospace}#drawer td{padding:4px 12px;border-bottom:1px solid #34444e}#drawer button{float:right}#notice{position:absolute;bottom:8px;right:15px;color:#8798a5;font-size:12px}
 #details{width:360px;z-index:5;padding:0;background:#1b252e;border-color:#61727b;box-shadow:0 16px 48px #000a}#details .sbo-head{display:flex;justify-content:space-between;align-items:center;background:#2b3943;padding:10px 14px;border-bottom:1px solid #4c5d66;border-radius:7px 7px 0 0;font-weight:600}#details .sbo-body{padding:12px 16px}#details .actions button{flex:1;min-width:90px}#details .operate{background:#254c45;border-color:#79dfd1}#details .sbo-status{min-height:38px;padding:9px 0;color:#a9c6c3;font-size:13px}#details .device-choice{display:flex;gap:5px;flex-wrap:wrap;margin:10px 0}#details .device-choice button{padding:5px 8px}#details .device-choice .selected{border-color:#79dfd1;color:#79dfd1}#details .sbo-head button{padding:3px 8px}svg .lamp-label{font:12px system-ui;fill:#dce6ed}svg .lamp-on{filter:drop-shadow(0 0 3px var(--lamp))}svg .lamp-unack{animation:alarm-pulse 1s steps(1,end) infinite}@keyframes alarm-pulse{50%{opacity:.45}}
 svg .voltage{fill:#00ffff;font:600 23px system-ui}svg .voltage150{fill:#ff0000;font:600 23px system-ui}svg .port-label{fill:#dce6ed;font:500 14px system-ui;paint-order:stroke;stroke:#11161c;stroke-width:3px}nav button.active{color:#79dfd1;border-color:#79dfd1;background:#243c3b}header{background:#1d252d}nav,footer{background:#151d25}main{background:#11161c}#details{right:20px;top:110px}nav button{padding:5px 10px}svg .numeric{font-size:14px}svg .title{font-size:18px}
@@ -94,12 +94,44 @@ svg .measure-value{font-size:19px}svg .numeric{font-size:17px}svg .tap-value{fon
 svg .selected-equipment{stroke:#a7f7e5;stroke-width:1.8;stroke-dasharray:4 3;rx:4;filter:drop-shadow(0 0 3px #70e3d6)}
 svg .region-hotspot{fill:#79dfd10a;stroke:#79dfd1;stroke-width:1.5;stroke-dasharray:7 5;cursor:zoom-in}svg .region-hotspot:hover{fill:#79dfd127;stroke-width:2.5}
 @media(max-width:1450px){header strong{min-width:160px}header .context{font-size:17px}#details{width:276px}nav #bayTabs button{font-size:11px;padding-inline:6px}}
-</style><body><header><strong>SCADA <span style="color:#79dfd1;font-size:13px">POWER / SAS</span></strong><span class="context" id="title">Java transmission network</span><span id="stationContext" class="station-context"></span><span class="status"><span class="sim-tag">SIMULATION</span></span><span id="clock" class="mono"></span></header><nav><button id="stationNav" data-nav="station">Station SLD</button><button id="bayNav" data-nav="bay">Individual bay</button><span id="bayTabs" style="display:flex;gap:5px"></span><button id="layers">500 / 150 kV</button><a href="../app/">ADS</a><span class="nav-separator"></span><button id="annunciator">Annunciator</button><button id="alarms">Alarm / SOE</button><button id="trend">Trends</button><span class="nav-map"><button data-nav="java">Java</button><button data-nav="region">Jakarta grid</button></span><span class="spacer"></span><button id="reset">Reset simulation</button><button id="fit">Fit SLD</button><button id="presentation">Presentation</button></nav><main><svg id="canvas" viewBox="0 0 1920 850" role="img" aria-label="Interactive synthetic electrical network"></svg><aside id="details" hidden></aside><section id="drawer"></section><span id="notice">GSHHG coastline · synthetic circuits · DC estimate · PF 0.98</span></main><footer><div class="soe-dock-title"><strong>EVENT / SOE</strong><span id="alarmCount">NORMAL</span><span class="soe-muted">Latest 3 · IEC 61850 simulation</span><button id="expandSOE">Open event log ↗</button></div><div id="log" tabindex="0" role="button" aria-label="Open complete event log"></div><div class="dock-foot"><span>TRAINING SYSTEM / NO EXTERNAL CONTROL</span><span>LOCAL RUNTIME · SYNTHETIC TELEMETRY</span></div></footer>
-<section id="soeWindow" role="dialog" aria-label="IEC 61850 Event Log" hidden>
- <div id="soeTitle" class="soe-title"><strong>Event Log / Sequence of Events</strong><span>IEC 61850 · SIMULATED</span><button id="soeCenter" title="Center window">Center</button><button id="soeClose" aria-label="Close event log">×</button></div>
- <div class="soe-tools"><label>Station <select id="soeStation"><option value="">All stations</option></select></label><label>Cause <select id="soeCause"><option value="">All events</option><option value="report">MMS reports</option><option value="dchg">Data change</option><option value="GI">General interrogation</option><option value="command">Commands</option><option value="alarm">Warnings</option></select></label><input id="soeSearch" type="search" placeholder="Search point / message / reference" aria-label="Search events"><button id="soeGI">GI snapshot</button></div>
+
+/* V5.8: operator-first copy, compact context control. */
+#details{width:238px;max-width:calc(100% - 16px);border-color:#52666d;background:linear-gradient(150deg,#25323b,#1a242c 80%);box-shadow:0 14px 34px #000b,0 3px 9px #0009}
+#details.armed{border-color:#79b9ac}
+#details .sbo-head{padding:6px 10px;background:linear-gradient(#303d46,#26323b);font-size:14px;letter-spacing:0;min-height:34px}
+#details .sbo-body{padding:9px 10px 10px}
+#details .sbo-context{font-size:11px;line-height:1.35;margin:0 0 9px;overflow-wrap:anywhere}
+#details .sbo-position{display:flex;align-items:center;gap:8px;min-height:22px;font-size:13px;font-weight:600;color:#e2e9ee}
+#details .sbo-symbol{display:inline-block;width:14px;height:14px;border:2px solid var(--equipment);background:transparent;border-radius:1px;flex:none}
+#details .sbo-symbol.closed{background:var(--equipment);box-shadow:0 0 5px color-mix(in srgb,var(--equipment) 35%,transparent)}
+#details .sbo-symbol.ds{transform:rotate(45deg);width:12px;height:12px;margin:0 1px}
+#details .sbo-timer{margin-left:auto;color:#a8e1d4;font-size:11px;font-weight:500;font-variant-numeric:tabular-nums}
+#details .actions{margin-top:10px;gap:6px}
+#details .actions button{font:600 12px Inter,sans-serif;padding:8px 6px;min-height:32px}
+#details .actions .select-action{flex:1}
+#details .actions .operate{flex:1.5}
+#details .actions #cancel{flex:1}
+#details .sbo-status{padding:0;margin-top:8px;min-height:0;font-size:11px;line-height:1.4;overflow-wrap:anywhere}
+#details .sbo-status:empty{display:none}
+#details .sbo-status.warning{color:#ffd08a}#details .sbo-status.success{color:#9be5c8}
+#details .sbo-status.warning strong{font-weight:600}
+#details .actions button:disabled{opacity:.52}
+#details .actions button:focus-visible,.sim-tag:focus-visible{outline:2px solid #9ce8da;outline-offset:2px}
+.sim-tag{font:500 12px Inter,sans-serif;cursor:pointer;border:1px solid #395653;background:#243c3b}
+#modelInfo{color:#dce6ed;background:#1b252e;border:1px solid #52666d;border-radius:7px;width:min(410px,90vw);padding:16px;box-shadow:0 16px 48px #000a}
+#modelInfo::backdrop{background:#0005}#modelInfo header{padding:0 0 10px;background:none;border:0;justify-content:space-between}#modelInfo header b{font-size:16px}#modelInfo p{font-size:13px;color:#b8c7d1;line-height:1.5;margin:8px 0}
+#notice{font-size:10px;color:#8496a3}
+body{grid-template-rows:52px 45px minmax(0,1fr) 99px}
+footer .soe-dock-title{height:27px}.soe-mini{min-height:17px}
+@media(max-height:760px){body{grid-template-rows:44px 41px minmax(0,1fr) 86px}.soe-mini{min-height:15px}}
+@media(max-width:1450px){#details{width:220px}}
+@media(prefers-reduced-motion:reduce){#details.open{animation:none}}
+</style><body><header><strong>SCADA <span style="color:#79dfd1;font-size:13px">POWER / SAS</span></strong><span class="context" id="title">Java transmission network</span><span id="stationContext" class="station-context"></span><span class="status"><button class="sim-tag" id="modelInfoButton" aria-label="Simulation model information" title="Simulation model information">SIMULATION</button></span><span id="clock" class="mono"></span></header><nav><button id="stationNav" data-nav="station">Station SLD</button><button id="bayNav" data-nav="bay">Individual bay</button><span id="bayTabs" style="display:flex;gap:5px"></span><button id="layers">500 / 150 kV</button><a href="../app/">ADS</a><span class="nav-separator"></span><button id="annunciator">Annunciator</button><button id="alarms">Alarm / SOE</button><button id="trend">Trends</button><span class="nav-map"><button data-nav="java">Java</button><button data-nav="region">Jakarta grid</button></span><span class="spacer"></span><button id="reset">Reset simulation</button><button id="fit">Fit SLD</button><button id="presentation">Presentation</button></nav><main><svg id="canvas" viewBox="0 0 1920 850" role="img" aria-label="Interactive synthetic electrical network"></svg><aside id="details" hidden></aside><section id="drawer"></section><span id="notice" title="GSHHG coastline, Wessel and Smith">Coastline: GSHHG</span></main><footer><div class="soe-dock-title"><strong>EVENT / SOE</strong><span id="alarmCount">NORMAL</span><button id="expandSOE">Event log ↗</button></div><div id="log" tabindex="0" role="button" aria-label="Open complete event log"></div></footer>
+<dialog id="modelInfo"><header><b>Simulation model</b><button id="closeModelInfo" aria-label="Close model information">×</button></header><p>Training network, illustrative station locations and circuits. No external I/O or utility control.</p><p>Balanced RMS estimates from reduced DC power flow; PF 0.98 assumed. No AC load flow or relay protection model. OLTC and AVR settings are illustrative.</p><p>IEC 61850-style events are locally generated; decoded attributes are not captured wire traffic.</p><p>Coastline: GSHHG / Wessel and Smith.</p></dialog><section id="soeWindow" role="dialog" aria-label="IEC 61850 Event Log" hidden>
+ <div id="soeTitle" class="soe-title"><strong>Event log / SOE</strong><span>IEC 61850 · SIM</span><button id="soeCenter" title="Center window">Center</button><button id="soeClose" aria-label="Close event log">×</button></div>
+ <div class="soe-tools"><label>Station <select id="soeStation"><option value="">All stations</option></select></label><label>Cause <select id="soeCause"><option value="">All events</option><option value="report">MMS reports</option><option value="dchg">Data change</option><option value="GI">General interrogation</option><option value="command">Commands</option><option value="alarm">Warnings</option></select></label><input id="soeSearch" type="search" placeholder="Search events" aria-label="Search events"><button id="soeGI">GI snapshot</button></div>
  <div class="soe-table-wrap"><table class="soe-table"><thead><tr><th>#</th><th>Date / Time (local)</th><th>Message group</th><th>Message text</th><th>Value</th><th>Quality</th><th>Cause / Reason</th><th>Additional cause</th><th>IEC 61850 telegram</th></tr></thead><tbody id="soeRows"></tbody></table></div>
- <div class="soe-pager"><span id="soeCount"></span><button id="soePrev">‹ Newer</button><button id="soeNext">Older ›</button></div><div class="soe-inspector"><strong>Decoded telegram / event detail</strong><span>Semantic view · not a packet capture</span><pre id="soeDetail">Select an event to inspect its attributes.</pre></div>
+ <div class="soe-pager"><span id="soeCount"></span><button id="soePrev">‹ Newer</button><button id="soeNext">Older ›</button></div><div class="soe-inspector"><strong>Decoded event</strong><span>Simulated telegram</span><pre id="soeDetail">Select an event</pre></div>
 </section>
 <script src="station-engine.js"></script>
 <script src="soe-journal.js"></script>
@@ -143,7 +175,7 @@ function giSnapshot(id=""){const ds=Object.values(m.devices).filter(d=>!id||d.st
 function paintSOE(force=false){
  if($("soeWindow").hidden)return;const list=journal.query({station:$("soeStation").value,cause:$("soeCause").value,search:$("soeSearch").value}),pages=Math.max(1,Math.ceil(list.length/100));soePage=Math.min(soePage,pages-1);
  const body=$("soeRows"),scroller=body.closest(".soe-table-wrap"),scroll=scroller.scrollTop;body.innerHTML=list.slice(soePage*100,soePage*100+100).map(r=>'<tr tabindex="0" data-soe-id="'+r.seq+'" class="'+(r.severity==="warning"?"warning ":"")+(r.seq===soeSelected?"selected":"")+'">'+[r.seq,...eventCells(r)].map(v=>'<td>'+esc(v)+'</td>').join("")+'</tr>').join("");
- scroller.scrollTop=force?0:scroll;$("soeCount").textContent=list.length+" events · Page "+(soePage+1)+"/"+pages+" · "+journal.dropped+" oldest expired";$("soePrev").disabled=soePage===0;$("soeNext").disabled=soePage>=pages-1;soeVersion=journal.version
+ scroller.scrollTop=force?0:scroll;$("soeCount").textContent=list.length+" events · "+(soePage+1)+"/"+pages+(journal.dropped?" · "+journal.dropped+" expired":"");$("soePrev").disabled=soePage===0;$("soeNext").disabled=soePage>=pages-1;soeVersion=journal.version
 }
 function inspectSOE(id){const r=journal.rows.find(x=>x.seq===id);if(!r)return;soeSelected=id;$("soeDetail").textContent=JSON.stringify({sequence:r.seq,sourceTimeUTC:r.payload?.data?.t??null,receivedTimeUTC:r.ts,reference:r.ref,direction:r.direction,service:r.service,quality:r.quality,cause:r.cause,reasonForInclusion:r.reason,additionalCause:r.additional,decoded:r.payload??{localEvent:true}},null,2);paintSOE()}
 function centerSOE(){const w=$("soeWindow");w.style.left=Math.max(8,(innerWidth-w.offsetWidth)/2)+"px";w.style.top=Math.max(8,(innerHeight-w.offsetHeight)/2)+"px"}
@@ -190,8 +222,8 @@ function geography(){
  if(!regional)s+=box(245,286,405,167,"#79dfd1","#79dfd10a",'class="region-hotspot hit" data-nav="region"')+text(253,279,"JAKARTA REGION  ›","small");
  for(const b of m.buses){if(!visible(b)||profile==="500"&&b.kv!==500)continue;const [x,y]=xy(b),n=b.kv===500?10:7;s+=box(x-n,y-n,n*2,n*2,busColor(b.id),"#10161c",'class="hit" data-station="'+b.id+'"'+(!regional&&b.lon>=105.8&&b.lon<=108.55&&b.lat>=-6.86&&b.lat<=-5.7?' data-drill="region"':''))+box(x-n/2,y-n/2,n,n,busColor(b.id),busColor(b.id),'pointer-events="none"');if(regional||b.kv===500){const short=b.name.replace("CENTRAL JAVA","CENTRAL").replace("WEST JAVA","WEST").replace("EAST JAVA","EAST").replace("JAKARTA","JKT");const dx=!regional&&b.id==="J"?-7:12,dy=!regional&&b.id==="J"?25:!regional&&b.id==="N"?-20:-13;const name=regional?b.name:short;s+=text(x+dx,y+dy,name,regional?"small":"mapLabel");if(regional){occupied.push([x+dx-4,y+dy-15,x+dx+name.length*8+4,y+dy+4]);occupied.push([x-14,y-14,x+14,y+14])}}}
  if(regional){for(const f of flowLabels){const w=f.label.length*7.8+8,dx=f.u-f.x,dy=f.v-f.y,n=Math.hypot(dx,dy)||1;let placed=false;for(const t of [.5,.36,.64,.23,.77]){if(placed)break;for(const offset of [-18,18,-32,32,-46,46]){const x=f.x+dx*t-dy/n*offset-w/2,y=f.y+dy*t+dx/n*offset;const b=[x-3,y-15,x+w,y+4];if(x<55||x+w>1870||y<145||y>813||occupied.some(o=>b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]))continue;occupied.push(b);s+=text(x,y,f.label,"small");placed=true;break}}}}
- s+=text(48,85,regional?"JAKARTA REGIONAL NETWORK":"JAVA TRANSMISSION NETWORK","title")+text(48,110,"Geographic coastline · representative training network · synthetic telemetry","small");
- if(regional)s+=text(1435,85,"SELECT STATION TO OPEN SLD","small")+text(1435,105,"500 kV / 150 kV · SIMULATED GRID","small");
+ s+="";
+ 
  return s;
 }
 // Figma overall 13:266 and individual 13:671 geometry; live vector primitives.
@@ -223,19 +255,19 @@ function feeder(g,x,top,bottom,st,detail=false){const ca=nc(st.A),cb=nc(st.B);
  if(detail)s+=text(x-104,sy,"DS-A","small")+text(x+42,sy,"DS-B","small")+text(x-74,cy+4,"CB-01","small")+text(x-74,dy+4,"DS-L1","small");return s
 }
 function chooseBay(g){bayId=g.id;const port=g.ports.find(Boolean);selected=port?port.edge:"";trendTerminal=station}
-function stationSLD(){const b=B(station),st=S(),gs=st.groups;let s=text(24,78,b.kv+" kV",st.kv===500?"voltage":"voltage150")+text(24,98,stationName(b)+" · SIM","small");
+function stationSLD(){const b=B(station),st=S(),gs=st.groups;let s=text(24,78,b.kv+" kV",st.kv===500?"voltage":"voltage150")+"";
  const top=151,bottom=651;
  if(st.kv===500){const trs=gs.flatMap(g=>g.ports.filter(p=>p&&isIBT(E(p.edge)))),right=trs.length>0,edge=right?1300:1850,w=(edge-95)/gs.length,groupX=g=>95+w*(gs.indexOf(g)+.34),extent=Math.min(106,w*.27);
  s+=line(78,top,edge,top,nc(st.A),4)+line(78,bottom,edge,bottom,nc(st.B),4)+text(24,top+5,"A","voltage")+text(24,bottom+5,"B","voltage")+text(82,top+25,busVoltage(m,snap,st.A,clock).toFixed(1)+" kV","small")+text(82,bottom+25,busVoltage(m,snap,st.B,clock).toFixed(1)+" kV","small");
  gs.forEach((g,i)=>{const x=groupX(g);s+=text(x-62,top-26,esc(bayName(g,true)),"port-label")+'<rect x="'+(x-66)+'" y="'+(top-44)+'" width="164" height="26" fill="transparent" class="hit" data-bay="'+g.id+'"/>'+diameter(g,x,top,bottom,extent,false)});
- if(right){s+=text(1385,78,"150 kV","voltage150")+text(1385,98,"IBT / DOUBLE BUSBAR SWITCHGEAR","small");trs.forEach((p,i)=>{const rs=m.stations[p.remote],rg=rs.groups.find(g=>g.ports.some(q=>q?.edge===p.edge)),rp=m.ports[p.edge][p.remote],x=1510+i*200,y=250,low=nc(rp.node);
+ if(right){s+=text(1385,78,"150 kV","voltage150")+text(1385,98,"DOUBLE BUSBAR","small");trs.forEach((p,i)=>{const rs=m.stations[p.remote],rg=rs.groups.find(g=>g.ports.some(q=>q?.edge===p.edge)),rp=m.ports[p.edge][p.remote],x=1510+i*200,y=250,low=nc(rp.node);
  const g=gs.find(g=>g.id===p.group),tx=groupX(g)+extent;
  // Continuous secondary conductor starts at the secondary winding, not its text label.
  s+=line(tx,bottom+103,tx,822-i*12,low,2.5)+line(tx,822-i*12,x,822-i*12,low,2.5)+line(x,822-i*12,x,690,low,2.5);
  s+=text(x-42,y-45,ibtName(E(p.edge))+" / "+B(p.remote).name,"port-label")+line(1385,y,1870,y,nc(rs.A),4)+line(1385,y+56,1870,y+56,nc(rs.B),4)+text(1810,y-8,"BUS 1","small")+text(1810,y+48,"BUS 2","small")+text(1390,y-12,busVoltage(m,snap,rs.A,clock).toFixed(1)+" kV","small")+text(1390,y+44,busVoltage(m,snap,rs.B,clock).toFixed(1)+" kV","small")+feeder(rg,x,y,690,rs);
  s+=box(1385,133,320,30,"#384550","#222d37",'class="hit" data-remote="'+p.remote+'" data-edge="'+p.edge+'"')+text(1395,153,"150 kV SLD / "+B(p.remote).name,"small");})}
  }else{const w=1680/gs.length;s+=line(78,top,1840,top,nc(st.A),4)+line(78,top+56,1840,top+56,nc(st.B),4)+text(24,top+5,"A","voltage150")+text(24,top+61,"B","voltage150");gs.forEach((g,i)=>{const x=170+i*w;s+=box(x-50,top-48,145,29,"#384550","#222d37",'class="hit" data-bay="'+g.id+'"')+text(x-40,top-29,esc(bayName(g,true)),"small")+feeder(g,x,top,bottom,st)})}
- return s+text(24,817,"Balanced RMS estimates · DC power flow · PF 0.98","small")
+ return s
 }
 
 function lamp(x,y,label,on,color="#52e68a",unack=false){return '<rect x="'+x+'" y="'+y+'" width="17" height="17" rx="1" stroke="'+(on?color:"#50606b")+'" stroke-width="1" fill="'+(on?color:"#232d35")+'" class="'+(on?"lamp-on ":"")+(unack?"lamp-unack":"")+'" style="--lamp:'+color+'"/>'+text(x+27,y+14,label,"lamp-label")}
@@ -245,17 +277,17 @@ function measureText(x,y,v,cl="measure-value"){return '<text x="'+x+'" y="'+y+'"
 const fmtMeas=(v,n=1)=>v===null?"—":v.toFixed(n);
 function measureReading(x,y,v,n,unit){return '<text x="'+x+'" y="'+y+'" text-anchor="end" class="measure-value" data-reading="true">'+esc(fmtMeas(v,n))+'<tspan class="measure-unit"> '+esc(unit)+'</tspan></text>'}
 function measureCard(label,p,a,y,tag){const x=1410,w=478,h=302;let s='<g data-measurement="'+esc(tag)+'">'+box(x,y,w,h,"#303e49","#162029")+text(x+12,y+21,esc(label),"measure-heading");
- s+=measureText(x+w-12,y+21,"SIM / EST","measure-muted")+line(x+10,y+31,x+w-10,y+31,"#34434d",1);
+ s+=line(x+10,y+31,x+w-10,y+31,"#34434d",1);
  const phase=["R","S","T"],pair=["RS","ST","TR"],colors=["#e08a8c","#d9ce80","#91a0e3"],xs=[x+210,x+335,x+460];
  function row(k,vs,labels,unit,yy,n){let z=text(x+12,yy+16,k,"measure-muted");for(let i=0;i<3;i++){z+='<rect x="'+(xs[i]-111)+'" y="'+yy+'" width="112" height="3" rx="1" fill="'+colors[i]+'" opacity=".85"/>'+text(xs[i]-110,yy+16,labels[i],"measure-phase")+measureReading(xs[i],yy+35,vs[i],n,unit)}return z}
  s+=row("Ph–E",a.phv,phase,"kV",y+41,2)+row("Ph–Ph",a.ppv,pair,"kV",y+87,2)+row("Current",a.a,phase,"A",y+133,1);
  const values=[["P",a.p,1,"MW"],["Q",a.q,1,"Mvar"],["S",a.s,1,"MVA"],["Frequency",a.hz,2,"Hz"],["PF",a.pf,3,"p.u."]];
  values.forEach(([name,v,n,unit],i)=>{const col=i%2,yy=y+195+Math.floor(i/2)*26,xx=x+12+col*240;s+=text(xx,yy,name,"measure-muted")+measureReading(xx+220,yy,v,n,unit)+line(xx,yy+8,xx+220,yy+8,"#303e49",1)});
- if(p)s+=box(x+252,y+267,210,24,"#40515d","#24343e",'class="hit" data-trend="'+p.edge+'" data-terminal="'+p.station+'"')+text(x+263,y+284,"Measurement trend  ›","small");
+ if(p)s+=box(x+252,y+267,210,24,"#40515d","#24343e",'class="hit" data-trend="'+p.edge+'" data-terminal="'+p.station+'"')+text(x+263,y+284,"Trend  ›","small");
  return s+"</g>"
 }
-function measurePanel(st,g){const ports=g.ports.filter(Boolean);let s=text(1410,78,"REAL-TIME MEASUREMENT","title")+text(1410,98,"MMXU / 3-phase RMS estimate","small");
- if(!ports.length){const [a,b]=couplerMeasurement(m,snap,st,g,clock);s+=measureCard("BUS A / COUPLER",null,a,110,"coupler-A")+measureCard("BUS B / COUPLER",null,b,423,"coupler-B");return s+text(1410,752,a.p===null?"Parallel bus ties · current split unavailable.":"Coupler flow estimated by bus B balance.","small")}
+function measurePanel(st,g){const ports=g.ports.filter(Boolean);let s=text(1410,78,"MEASUREMENTS","title");
+ if(!ports.length){const [a,b]=couplerMeasurement(m,snap,st,g,clock);s+=measureCard("BUS A / COUPLER",null,a,110,"coupler-A")+measureCard("BUS B / COUPLER",null,b,423,"coupler-B");return s+(a.p===null?text(1410,752,"Current split unavailable","small"):"")}
  let entries=ports.map(p=>({p,label:(isIBT(E(p.edge))?ibtName(E(p.edge))+" · "+st.kv+" kV":"OHL "+p.edge)+" / "+B(p.remote).name}));
  if(entries.length===1&&isIBT(E(ports[0].edge))){const p=ports[0],q=m.ports[p.edge][p.remote];entries.push({p:q,label:ibtName(E(p.edge))+" · "+B(q.station).kv+" kV / "+B(q.station).name})}
  entries.forEach(({p,label},i)=>s+=measureCard(label,p,measurement(m,snap,p,clock),110+i*313,p.edge+"/"+p.station));
@@ -264,33 +296,33 @@ function measurePanel(st,g){const ports=g.ports.filter(Boolean);let s=text(1410,
 function regulatorPanel(p){const id=p.edge,e=E(id),r=m.regulators[id],lv=m.ports[id][B(e.a).kv===150?e.a:e.b],u=busVoltage(m,snap,lv.node,clock),ready=regulatorReady(m,snap,id),x=482,y=475,w=258;
  const button=(dx,dy,bw,label,attr,active=false,enabled=true)=>box(x+dx,y+dy,bw,27,active?"#79dfd1":"#40515d",active?"#284a43":"#26343d",enabled?'class="hit" '+attr:'opacity=".45"')+text(x+dx+9,y+dy+18,label,"small");
  let s='<g data-regulator="'+id+'">'+box(x,y,w,174,"#40535d","#192630")+text(x+11,y+21,ibtName(e)+" / OLTC · AVR","measure-heading");
- s+=text(x+11,y+44,"TAP POSITION  −8…+8","measure-muted")+measureText(x+w-12,y+45,(r.tap>0?"+":"")+r.tap,"tap-value")+text(x+11,y+66,"Secondary U","measure-muted")+measureReading(x+w-12,y+66,u,2,"kV")+text(x+11,y+85,"AVR 150 kV · SIM","measure-muted")+measureText(x+w-12,y+85,ready?"READY":"BLOCKED","measure-muted");
+ s+=text(x+11,y+44,"Tap position","measure-muted")+measureText(x+w-12,y+45,(r.tap>0?"+":"")+r.tap,"tap-value")+text(x+11,y+66,"Secondary U","measure-muted")+measureReading(x+w-12,y+66,u,2,"kV")+text(x+11,y+85,"AVR","measure-muted")+measureText(x+w-12,y+85,ready?"READY":"BLOCKED","measure-muted");
  s+=button(11,94,114,"MANUAL",'data-avr="'+id+'" data-mode="MANUAL"',r.mode==="MANUAL")+button(132,94,115,"AUTO",'data-avr="'+id+'" data-mode="AUTO"',r.mode==="AUTO");
  const allow=ready&&r.mode==="MANUAL"&&clock-r.lastStep>=3;s+=button(11,128,114,"− LOWER",'data-tap="'+id+'" data-dir="-1"',false,allow&&r.tap>TAP_MIN)+button(132,128,115,"+ RAISE",'data-tap="'+id+'" data-dir="1"',false,allow&&r.tap<TAP_MAX);
  return s+"</g>"
 }
 function tapLog(id){const e=E(id),r=m.regulators[id];log(ibtName(e),"Simulated tap position changed",{station:B(e.a).kv===500?e.a:e.b,group:m.ports[id][B(e.a).kv===500?e.a:e.b].group,value:String(r.tap),cause:r.mode==="AUTO"?"local AVR":"local command"})}
 
-function baySLD(){const st=S(),g=G(),b=B(station);let s=text(24,78,"ANNUNCIATOR","title")+text(24,100,"Protection & apparatus indications","small")+line(454,112,454,810,"#384550",1)+line(1390,112,1390,810,"#384550",1)+text(480,78,st.kv+" kV · "+esc(bayName(g,true)),st.kv===500?"voltage":"voltage150")+text(480,99,stationName(b)+" · "+g.id+" / "+g.type.toUpperCase(),"small");
+function baySLD(){const st=S(),g=G(),b=B(station);let s=text(24,78,"ANNUNCIATOR","title")+line(454,112,454,810,"#384550",1)+line(1390,112,1390,810,"#384550",1)+text(480,78,st.kv+" kV",st.kv===500?"voltage":"voltage150");
  const top=140,bottom=665;
  if(g.type==="diameter"){s+=line(505,top,1345,top,nc(st.A),4)+line(505,bottom,1345,bottom,nc(st.B),4)+text(506,top-10,"BUS A · "+busVoltage(m,snap,st.A,clock).toFixed(1)+" kV","small")+text(506,bottom+22,"BUS B · "+busVoltage(m,snap,st.B,clock).toFixed(1)+" kV","small")+diameter(g,835,top,bottom,230,true)}
  else if(g.type==="feeder"){s+=line(505,top,1345,top,nc(st.A),4)+line(505,top+56,1345,top+56,nc(st.B),4)+text(506,top-10,"BUS A","small")+text(506,top+45,"BUS B","small")+feeder(g,900,top,bottom,st,true)}
  else{s+=line(505,top,1345,top,nc(st.A),4)+line(505,bottom,1345,bottom,nc(st.B),4)+text(506,top-10,"BUS A","small")+text(506,bottom+22,"BUS B","small")+chainDraw(g.chain[0],900,top,bottom,1)}
  s+=text(24,136,"APPARATUS","small");g.devices.forEach((id,i)=>{const d=m.devices[id],x=24+(i%2)*208,y=150+Math.floor(i/2)*40;s+=box(x,y,198,31,"#27333c","#19232b")+lamp(x+6,y+6,deviceLabel(d)+" "+(d.closed?"CLOSED":"OPEN"),true,d.closed?"#52e68a":"#9eacb8")});
- let y=150+Math.ceil(g.devices.length/2)*40+20;s+=text(24,y,"ALARM / SUPERVISION","small");
+ let y=150+Math.ceil(g.devices.length/2)*40+20;s+=text(24,y,"ALARMS","small");
  for(const p of g.ports.filter(Boolean)){const r=alarmRecords.get(p.edge+" / LINE OFF");s+=lamp(24,y+=32,p.edge+" DE-ENERGIZED",!!r?.active||!!r&&!r.ack,"#ffbe55",!!r&&!r.ack)}
- const rej=alarmRecords.get(station+"/"+g.id+" / COMMAND REJECTED");s+=lamp(24,y+=32,"COMMAND REJECTED",!!rej?.active||!!rej&&!rej.ack,"#ff555f",!!rej&&!rej.ack)+lamp(24,y+=32,"SIMULATED DATA QUALITY",true);
+ const rej=alarmRecords.get(station+"/"+g.id+" / COMMAND REJECTED");s+=lamp(24,y+=32,"COMMAND REJECTED",!!rej?.active||!!rej&&!rej.ack,"#ff555f",!!rej&&!rej.ack);
  s+=box(24,755,200,34,"#384550","#222d37",'class="hit" data-ack="'+station+"/"+g.id+'"')+text(36,778,"ACKNOWLEDGE","small");
  s+=measurePanel(st,g);
  const tr=g.ports.find(p=>p&&isIBT(E(p.edge)));if(tr)s+=regulatorPanel(tr);
 
- s+=text(24,635,"CONTROL / QUALITY","small")+lamp(24,650,"Selection pending",!!pending,"#ffbe55")+lamp(232,650,"Local simulation",true,"#79dfd1")+text(24,700,"Relay protection: not simulated","small");
- s+=text(1410,781,"BALANCED RMS · SIMULATED / ESTIMATED","small")+text(1410,803,"PF 0.98 assumed · no AC load flow","small");return s
+ 
+ return s
 }
 
 function render(){
  snap=solve(m,clock);updateAlarms();if(pending&&Date.now()>=pending.expires){controlEvent(m.devices[pending.id],"timeout",pending.on,pending.correlation,false,"Selection timeout");pending=null;commandStatus="Selection timeout";faceplate()}
- $("title").textContent={java:"Java transmission network",region:"Jakarta regional grid",station:S().kv+" kV station overview",bay:bayName(G())}[page];$("stationContext").textContent=page==="bay"?stationName(B(station))+" / "+G().id:page==="station"?stationName(B(station)):"REPRESENTATIVE TRAINING NETWORK";$("clock").textContent=new Date().toLocaleTimeString("en-GB");
+ $("title").textContent={java:"Java transmission network",region:"Jakarta regional grid",station:S().kv+" kV station overview",bay:bayName(G())}[page];$("stationContext").textContent=page==="bay"?stationName(B(station))+" / "+G().id:page==="station"?stationName(B(station)):"";$("clock").textContent=new Date().toLocaleTimeString("en-GB");
  document.querySelectorAll("nav [data-nav]").forEach(el=>el.classList.toggle("active",el.dataset.nav===page));$("annunciator").disabled=page==="java"||page==="region";$("notice").style.display=page==="java"||page==="region"?"":"none";paintLog();
  $("stationNav").disabled=false;$("stationNav").textContent=S().kv+" kV overall";$("bayNav").disabled=false;
  const tabs=page==="station"||page==="bay"?S().groups.map(g=>'<button data-bay="'+g.id+'" class="'+(page==="bay"&&g.id===G().id?"active":"")+'" title="'+esc(bayName(g))+'">'+esc(bayName(g,true))+'</button>').join(""):"";if($("bayTabs").innerHTML!==tabs)$("bayTabs").innerHTML=tabs;
@@ -303,17 +335,29 @@ function placeSbo(){
  if(!anchor){closeDetail();return}
  anchor.classList.add("selected-equipment");const r=anchor.getBoundingClientRect(),main=panel.parentElement.getBoundingClientRect(),w=panel.offsetWidth,h=panel.offsetHeight,px=r.left-main.left,py=r.top-main.top,gap=14;
  const point=canvas.createSVGPoint();point.x=1390;point.y=0;const rightBound=page==="bay"?point.matrixTransform(canvas.getScreenCTM()).x-main.left:main.width;
- const preferRight=px+r.width+gap+w<=rightBound-8||px-gap-w<8;let x=preferRight?px+r.width+gap:px-gap-w,y=py+(r.height-h)/2;
- point.x=0;point.y=56;const topBound=Math.max(8,point.matrixTransform(canvas.getScreenCTM()).y-main.top);x=Math.max(8,Math.min(main.width-w-8,x));y=Math.max(Math.min(topBound,main.height-h-8),Math.min(main.height-h-8,y));panel.style.left=x+"px";panel.style.top=y+"px"
+ const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+ point.x=0;point.y=56;const topBound=Math.max(8,point.matrixTransform(canvas.getScreenCTM()).y-main.top),y=clamp(py+(r.height-h)/2,Math.min(topBound,main.height-h-8),main.height-h-8);
+ const equipment=[...canvas.querySelectorAll("rect[data-device]")].filter(el=>el!==anchor).map(el=>{const q=el.getBoundingClientRect();return {x:q.left-main.left,y:q.top-main.top,w:q.width,h:q.height}});
+ const right=px+r.width+gap,left=px-gap-w;
+ const score=x=>{const overlap=(q)=>Math.max(0,Math.min(x+w,q.x+q.w)-Math.max(x,q.x))*Math.max(0,Math.min(y+h,q.y+q.h)-Math.max(y,q.y));return equipment.reduce((a,q)=>a+overlap(q),0)};
+ const candidates=[right,left].filter(x=>x>=8&&x+w<=Math.min(main.width,rightBound)-8);
+ const x=candidates.length?candidates.reduce((best,v)=>score(v)<score(best)?v:best):clamp(right,8,main.width-w-8);
+ panel.style.left=x+"px";panel.style.top=y+"px"
 }
-function faceplate(){if(!detail||!m.devices[deviceKey])return;const d=m.devices[deviceKey],closed=d.closed,allowed=checkCommand(m,d.id,!closed),p=pending&&pending.id===d.id?pending:null;const panel=$("details");
- panel.hidden=false;panel.className="open"+(p?" armed":"");panel.setAttribute("role","dialog");panel.setAttribute("aria-label",deviceLabel(d)+" simulated SBO control");
- panel.innerHTML='<div class="sbo-head"><span>'+deviceLabel(d)+' / CONTROL</span><button id="closeDetail" aria-label="Close control">×</button></div><div class="sbo-body"><div class="sbo-context">'+stationName(B(d.station))+' · '+d.group+'</div><div class="sbo-flags"><span class="position '+(closed?"closed":"")+'">'+(closed?"CLOSED":"OPEN")+'</span><span>SIM · SBO</span></div><div class="line"><span>Position feedback</span><b>'+(closed?"CLOSED":"OPEN")+'</b></div><div class="line"><span>Command check</span><b class="'+(allowed?"blocked":"permissive")+'">'+(allowed||"PERMISSIVE")+'</b></div><div class="sbo-step"><span class="'+(!p?"current":"done")+'">01 SELECT</span><span class="'+(p?"current":"")+'">02 OPERATE</span></div>'+(p?'<div class="selection">'+(p.on?"CLOSE":"OPEN")+' SELECTED <span id="sboCountdown">'+Math.max(0,Math.ceil((p.expires-Date.now())/1000))+' s</span></div><div class="actions"><button id="confirm" class="operate">OPERATE '+(p.on?"CLOSE":"OPEN")+'</button><button id="cancel">CANCEL</button></div>':'<div class="actions"><button class="select-action" data-select="open" '+(!closed?"disabled":"")+'>SELECT OPEN</button><button class="select-action" data-select="close" '+(closed?"disabled":"")+'>SELECT CLOSE</button></div>')+'<div role="status" class="sbo-status">'+(commandStatus||"Select command, then operate.")+'</div><small>Simulation only · No external I/O</small></div>';placeSbo();
+function faceplate(){
+ if(!detail||!m.devices[deviceKey])return;
+ const d=m.devices[deviceKey],closed=d.closed,p=pending&&pending.id===d.id?pending:null,blocked=checkCommand(m,d.id,p?p.on:!closed),panel=$("details");
+ const dir=p?(p.on?"CLOSE":"OPEN"):(closed?"OPEN":"CLOSE"),pos=closed?"CLOSED":"OPEN",color=d.type==="ES"?palette.grounded:nc(d.a),group=m.stations[d.station].groups.find(g=>g.id===d.group);
+ const reason=blocked?blocked.replace(" (training interlock)","").replace("Associated breaker(s)","Associated CB"):"";
+ const status=commandStatus||(!p&&blocked?reason:""),tone=status==="Executed"?"success":status?"warning":"";
+ panel.hidden=false;panel.className="open"+(p?" armed":"");panel.setAttribute("role","dialog");panel.setAttribute("aria-label",deviceLabel(d)+" switching control");
+ panel.innerHTML='<div class="sbo-head"><span>'+esc(deviceLabel(d))+'</span><button id="closeDetail" aria-label="Close control">×</button></div><div class="sbo-body"><div class="sbo-context">'+esc(stationName(B(d.station))+" / "+(group?bayName(group,true):d.group))+'</div><div class="sbo-position"><span aria-hidden="true" class="sbo-symbol '+(d.type==="CB"?"":"ds ")+(closed?"closed":"")+'" style="--equipment:'+color+'"></span><span>'+pos+'</span>'+(p?'<span class="sbo-timer" id="sboCountdown" title="Selection time remaining">'+Math.max(0,Math.ceil((p.expires-Date.now())/1000))+' s</span>':'')+'</div><div class="actions">'+(p?'<button id="confirm" class="operate">Operate '+dir+'</button><button id="cancel">Cancel</button>':'<button class="select-action" data-select="'+dir.toLowerCase()+'" '+(blocked?'disabled title="'+esc(reason)+'"':'')+'>Select '+dir+'</button>')+'</div><div role="status" class="sbo-status '+tone+'">'+esc(status)+'</div></div>';
+ placeSbo()
 }
 
 function openStation(id,edge){if(!m.stations[id])return;station=id;const g=S().groups.find(g=>g.ports.some(p=>p?.edge===edge))||S().groups[0];chooseBay(g);if(edge&&g.ports.some(p=>p?.edge===edge))selected=edge;go("station")}
 
-function renderDrawer(){let d=$("drawer");d.className="open";if(drawer==="trend"){const v=history.filter(r=>r.id===selected).map(r=>({...r,a:E(selected)?.b===trendTerminal?r.b:r.a})),max=Math.max(100,...v.map(r=>r.a)),pts=v.map((r,i)=>(i?"L":"M")+(20+i*480/Math.max(1,v.length-1))+" "+(110-85*r.a/max)).join(" ");d.innerHTML='<button id="closeDrawer">×</button><b>'+esc(selected||"No circuit")+' · '+esc(m.buses.find(b=>b.id===trendTerminal)?.name||"")+" · Current estimate"+'</b><svg viewBox="0 0 520 130"><path d="M20 110 H500 M20 25 V110" stroke="#687a84" fill="none"/><path d="'+pts+'" stroke="#00ffff" stroke-width="2" fill="none"/><text x="22" y="22">'+round(max)+' A</text></svg>'}else{drawer="";d.className="";openSOE()}}
+function renderDrawer(){let d=$("drawer");d.className="open";if(drawer==="trend"){const v=history.filter(r=>r.id===selected).map(r=>({...r,a:E(selected)?.b===trendTerminal?r.b:r.a})),max=Math.max(100,...v.map(r=>r.a)),pts=v.map((r,i)=>(i?"L":"M")+(20+i*480/Math.max(1,v.length-1))+" "+(110-85*r.a/max)).join(" ");d.innerHTML='<button id="closeDrawer">×</button><b>'+esc(selected||"No circuit")+' · '+esc(m.buses.find(b=>b.id===trendTerminal)?.name||"")+" · Current"+'</b><svg viewBox="0 0 520 130"><path d="M20 110 H500 M20 25 V110" stroke="#687a84" fill="none"/><path d="'+pts+'" stroke="#00ffff" stroke-width="2" fill="none"/><text x="22" y="22">'+round(max)+' A</text></svg>'}else{drawer="";d.className="";openSOE()}}
 function closeDetail(){if(pending){const p=pending,v=m.devices[p.id];controlEvent(v,"cancel",p.on,p.correlation);controlEvent(v,"cancel",p.on,p.correlation,true)}detail=false;pending=null;commandStatus="";$("details").className="";$("details").hidden=true;canvas.querySelectorAll(".selected-equipment").forEach(el=>el.classList.remove("selected-equipment"))}
 document.addEventListener("pointerdown",()=>{interacting=true});document.addEventListener("pointerup",()=>{interacting=false});document.addEventListener("pointercancel",()=>{interacting=false});
 document.addEventListener("click",ev=>{
@@ -324,6 +368,8 @@ document.addEventListener("click",ev=>{
  else if(d.tap&&m.regulators[d.tap]){if(tapStep(m,snap,d.tap,Number(d.dir),clock))tapLog(d.tap);render()}
  else if(el.id==="annunciator"){if(page!=="bay")go("bay");else{openSOE()}}
  else if(el.id==="expandSOE"){openSOE()}
+ else if(el.id==="modelInfoButton"){$("modelInfo").showModal()}
+ else if(el.id==="closeModelInfo"){$("modelInfo").close()}
  else if(el.id==="presentation"){if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});else document.documentElement.requestFullscreen?.().catch(()=>{})}
  else if(d.station){if(d.drill==="region"&&page==="java")go("region");else openStation(d.station)}
  else if(d.remote){openStation(d.remote,d.edge)}
@@ -331,9 +377,9 @@ document.addEventListener("click",ev=>{
  else if(d.device){const v=m.devices[d.device];if(!v)return;if(detail&&deviceKey===v.id){closeDetail();return}closeDetail();deviceKey=v.id;detail=true;faceplate()}
  else if(d.trend){selected=d.trend;trendTerminal=d.terminal||station;drawer="trend";renderDrawer()}
  else if(d.ack){const ids=G().ports.filter(Boolean).map(p=>p.edge+" / ");for(const [id,a] of alarmRecords)if(id.startsWith(d.ack+" / ")||ids.some(prefix=>id.startsWith(prefix))){a.ack=true;if(id.endsWith("COMMAND REJECTED"))a.active=false}log(d.ack,"Alarm acknowledge");render()}
- else if(d.select&&!pending&&detail){const v=m.devices[deviceKey],on=d.select==="close",correlation=++commandSeq;controlEvent(v,"select",on,correlation);const p=selectCommand(m,v.id,on,Date.now());controlEvent(v,"select",on,correlation,!p.error,p.error||"");if(p.error){commandStatus="SELECT rejected: "+p.error;alarm(v.station+"/"+v.group+" / COMMAND REJECTED",true)}else{pending={...p,correlation};commandStatus="SELECT accepted — awaiting execute"}faceplate();render()}
- else if(el.id==="confirm"&&pending){const p=pending,v=m.devices[p.id];pending=null;controlEvent(v,"operate",p.on,p.correlation);const error=operateCommand(m,p,Date.now());controlEvent(v,"operate",p.on,p.correlation,!error,error||"");if(error){commandStatus="EXECUTE rejected: "+error;alarm(v.station+"/"+v.group+" / COMMAND REJECTED",true)}else{commandStatus="Command termination: SUCCESS";reportDevice(v);controlEvent(v,"termination",p.on,p.correlation,true);alarm(v.station+"/"+v.group+" / COMMAND REJECTED",false)}render();faceplate()}
- else if(el.id==="cancel"){if(pending){const p=pending,v=m.devices[p.id];controlEvent(v,"cancel",p.on,p.correlation);controlEvent(v,"cancel",p.on,p.correlation,true)}pending=null;commandStatus="Selection cancelled";faceplate()}
+ else if(d.select&&!pending&&detail){const v=m.devices[deviceKey],on=d.select==="close",correlation=++commandSeq;controlEvent(v,"select",on,correlation);const p=selectCommand(m,v.id,on,Date.now());controlEvent(v,"select",on,correlation,!p.error,p.error||"");if(p.error){commandStatus="Select rejected: "+p.error;alarm(v.station+"/"+v.group+" / COMMAND REJECTED",true)}else{pending={...p,correlation};commandStatus=""}faceplate();render()}
+ else if(el.id==="confirm"&&pending){const p=pending,v=m.devices[p.id];pending=null;controlEvent(v,"operate",p.on,p.correlation);const error=operateCommand(m,p,Date.now());controlEvent(v,"operate",p.on,p.correlation,!error,error||"");if(error){commandStatus="Operate rejected: "+error;alarm(v.station+"/"+v.group+" / COMMAND REJECTED",true)}else{commandStatus="Executed";reportDevice(v);controlEvent(v,"termination",p.on,p.correlation,true);alarm(v.station+"/"+v.group+" / COMMAND REJECTED",false)}render();faceplate()}
+ else if(el.id==="cancel"){if(pending){const p=pending,v=m.devices[p.id];controlEvent(v,"cancel",p.on,p.correlation);controlEvent(v,"cancel",p.on,p.correlation,true)}pending=null;commandStatus="";faceplate()}
 
  else if(el.id==="closeDetail")closeDetail();
  else if(el.id==="fit"){cancelZoom();setView([...FULL_VIEW])}
