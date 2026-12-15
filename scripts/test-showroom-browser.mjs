@@ -6,8 +6,8 @@ const browser=await chromium.launch({headless:true});
 try{
  const page=await browser.newPage({viewport:{width:1920,height:1080}});
  const errors=[];page.on("pageerror",e=>errors.push(String(e)));
- await page.goto("http://127.0.0.1:8765/showroom/");await mkdir('showroom-evidence',{recursive:true});await page.screenshot({path:'showroom-evidence/java-grid.png'});
- await page.locator('[data-station="J"]').click();await page.waitForFunction(()=>zoomTarget==="region");await page.waitForFunction(()=>document.querySelector('#title').textContent==="Jakarta regional grid");await page.screenshot({path:'showroom-evidence/jakarta-grid.png'});if(await page.locator('[data-station^="jr"]').count()!==9)throw Error('Regional feeder nodes missing');await page.locator('[data-station="J"]').click();await page.locator('#bayTabs [data-bay="B01"]').waitFor();
+ await page.goto("http://127.0.0.1:8765/showroom/");await mkdir('showroom-evidence',{recursive:true});await page.evaluate(()=>document.fonts.ready);await page.screenshot({path:'showroom-evidence/java-grid.png'});
+ await page.locator('[data-station="J"]').click();await page.waitForFunction(()=>zoomTarget==="region");await page.waitForFunction(()=>document.querySelector('#title').textContent==="Jakarta regional grid");await page.evaluate(async()=>{await document.fonts.ready;await Promise.all(document.querySelector('#canvas').getAnimations().filter(a=>a.playState==='running').map(a=>a.finished.catch(()=>{})))});await page.screenshot({path:'showroom-evidence/jakarta-grid.png'});if(await page.locator('[data-station^="jr"]').count()!==9)throw Error('Regional feeder nodes missing');await page.locator('[data-station="J"]').click();await page.locator('#bayTabs [data-bay="B01"]').waitFor();
  await mkdir('showroom-evidence',{recursive:true});await page.screenshot({path:'showroom-evidence/station-J.png'});
  if(!await page.locator('[data-ibt="TR01"]').count())throw Error('IBT missing from J overall');
  if(!await page.locator('#stationContext').textContent().then(t=>t.includes('CIPUTAT')))throw Error('station identity');
@@ -40,6 +40,6 @@ try{
  }
  if(errors.length)throw Error(errors.join('\n'));
  await page.evaluate(()=>openStation("j150"));await page.screenshot({path:'showroom-evidence/station-150.png'});await page.locator('#bayTabs [data-bay="C01"]').click();await page.screenshot({path:'showroom-evidence/bay-coupler.png'});
- await page.setViewportSize({width:1280,height:720});await page.evaluate(()=>openStation('J'));await page.screenshot({path:'showroom-evidence/station-720p.png'});await page.locator('#bayTabs [data-bay="B03"]').click();await page.screenshot({path:'showroom-evidence/bay-IBT-720p.png'});await page.locator('rect[data-device="J/B03/CB-01"]').last().click();await page.screenshot({path:'showroom-evidence/sbo-720p.png'});await page.keyboard.press('Escape');await page.locator('#details').waitFor({state:'hidden'});
+ await page.setViewportSize({width:1280,height:720});await page.evaluate(()=>openStation('J'));await page.screenshot({path:'showroom-evidence/station-720p.png'});await page.locator('#bayTabs [data-bay="B03"]').click();await page.screenshot({path:'showroom-evidence/bay-IBT-720p.png'});await page.locator('rect[data-device="J/B03/CB-01"]').last().click();await page.evaluate(async()=>{await Promise.all(document.querySelector('#details').getAnimations().map(a=>a.finished.catch(()=>{}))) });await page.screenshot({path:'showroom-evidence/sbo-720p.png'});await page.keyboard.press('Escape');await page.locator('#details').waitFor({state:'hidden'});
  if(errors.length)throw Error(errors.join('\n'));console.log('All station/bay routes, SBO selection/execute persistence and screenshots passed');
 }finally{await browser.close()}
