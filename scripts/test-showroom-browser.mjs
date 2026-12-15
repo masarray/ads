@@ -22,6 +22,12 @@ try{
  await page.locator('rect[data-device="J/B01/DS-01A"]').last().click();if(!await page.locator('#details .sbo-head').textContent().then(t=>t.includes('DS-01 / CONTROL')))throw Error('DS display name mismatch');await page.locator('#closeDetail').click();await page.locator('rect[data-device="J/B01/CB-01"]').last().click();
  await page.locator('[data-select="open"]').click();await page.locator('#confirm').filter({hasText:'OPERATE OPEN'}).waitFor();await page.screenshot({path:'showroom-evidence/sbo-selected.png'});const bounds=await page.locator('#details').boundingBox();if(bounds.width>350||bounds.x<1300)throw Error('Faceplate not compact/right');if(!await page.evaluate(()=>m.devices['J/B01/CB-01'].closed))throw Error('SELECT mutated device');await page.locator('#confirm').click();await page.locator('.sbo-status').filter({hasText:'SUCCESS'}).waitFor();
  await page.screenshot({path:'showroom-evidence/sbo.png'});await page.locator('#closeDetail').click();
+ await page.locator('#log').click();await page.locator('#soeWindow').waitFor({state:'visible'});
+ if(!await page.locator('#soeRows').textContent().then(t=>t.includes('CommandTermination')&&t.includes('InformationReport')&&t.includes('GOOD · TEST')))throw Error('SOE command/report missing');
+ await page.locator('#soeCause').selectOption('dchg');if(!await page.locator('#soeRows').textContent().then(t=>t.includes('OFF / OPEN')))throw Error('feedback filter');
+ await page.locator('#soeRows tr').first().click();if(!await page.locator('#soeDetail').textContent().then(t=>t.includes('"stVal": 1')))throw Error('telegram decode');
+ await page.locator('#soeCause').selectOption('');const box=await page.locator('#soeTitle').boundingBox();await page.mouse.move(box.x+100,box.y+10);await page.mouse.down();await page.mouse.move(box.x+145,box.y+40,{steps:5});await page.mouse.up();const moved=await page.locator('#soeTitle').boundingBox();if(moved.x<box.x+20)throw Error('SOE not movable');
+ await page.screenshot({path:'showroom-evidence/soe-full.png'});await page.locator('#soeClose').click();await page.screenshot({path:'showroom-evidence/soe-dock.png'});
  if(await page.evaluate(()=>m.devices['J/B01/CB-01'].closed))throw Error('EXECUTE did not mutate canonical state');
  await page.locator('[data-nav="java"]').click();await page.locator('[data-station="J"]').click();await page.locator('#bayTabs [data-bay="B01"]').click();if(await page.evaluate(()=>m.devices['J/B01/CB-01'].closed))throw Error('Navigation lost switching state');
  for(const id of await page.evaluate(()=>m.buses.map(b=>b.id))){
