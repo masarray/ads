@@ -25,7 +25,7 @@ async function meterCheck(page){
     if(!/^(?:-?\d+\.\d{2}|—)$/.test(str))issues.push('precision '+str);
     if(!u.textContent.trim()||u.getAttribute('text-anchor')!=='start'||v.getAttribute('text-anchor')!=='end'||Number(u.getAttribute('x'))-Number(v.getAttribute('x'))!==6)issues.push('anchor');
     if(!getComputedStyle(v).fontFamily.includes('Doto')||!getComputedStyle(u).fontFamily.includes('Inter'))issues.push('font');
-    if(getComputedStyle(v).filter!=='none'||contrast(lum(getComputedStyle(v).fill),bg)<7||contrast(lum(getComputedStyle(u).fill),bg)<4.5)issues.push('meter readability/glow');
+    if((getComputedStyle(v).filter==='none')!==(card.dataset.meterLive==='false')||contrast(lum(getComputedStyle(v).fill),bg)<12||contrast(lum(getComputedStyle(u).fill),bg)<7||getComputedStyle(v).fontSize!=='21px')issues.push('meter readability/state glow');
     const vb=v.getBBox(),ub=u.getBBox();if(vb.x+vb.width>ub.x+.5)issues.push('unit overlap');
     if(str.includes('.')){const dot=v.getStartPositionOfChar(str.indexOf('.')).x,key=v.getAttribute('x');if(columns.has(key)&&Math.abs(columns.get(key)-dot)>.7)issues.push('decimal alignment');columns.set(key,dot)}
    }
@@ -35,12 +35,27 @@ async function meterCheck(page){
   return issues
  });if(issues.length)throw Error(issues.join('; '))
 }
-const browser=await chromium.launch({headless:true});
+const browser=await chromium.launch({headless:true,...(process.env.SHOWROOM_CHROMIUM?{executablePath:process.env.SHOWROOM_CHROMIUM}: {})});
 try{
  const page=await browser.newPage({viewport:{width:1920,height:1080}});
  const errors=[];page.on("pageerror",e=>errors.push(String(e)));
  await page.goto("http://127.0.0.1:8765/showroom/");await mkdir('showroom-evidence',{recursive:true});await page.evaluate(()=>document.fonts.ready);await page.screenshot({path:'showroom-evidence/java-grid.png'});
  if(!await page.locator('header img[alt="SIEMENS"]').evaluate(el=>el.complete&&el.naturalWidth>0))throw Error('Local wordmark unavailable');if(await page.locator('path[data-region]').count()!==7||await page.locator('rect[data-region]').count())throw Error('Geographic polygon selectors missing');await page.locator('[data-station="J"]').click();await page.waitForFunction(()=>zoomTarget==="region");await page.waitForFunction(()=>document.querySelector('#title').textContent==="Jakarta regional grid");await page.evaluate(async()=>{await document.fonts.ready;await Promise.all(document.querySelector('#canvas').getAnimations().filter(a=>a.playState==='running').map(a=>a.finished.catch(()=>{})))});await page.screenshot({path:'showroom-evidence/jakarta-grid.png'});if(await page.locator('[data-station^="jr"]').count()!==9)throw Error('Regional feeder nodes missing');await page.locator('[data-station="J"]').click();await page.locator('#bayTabs [data-bay="B01"]').waitFor();
+ // V5.14: screen history retains station, bay, region and camera; only route changes push.
+ await page.locator('#navBack').click();if(!await page.evaluate(()=>page==='region'&&regionId==='jakarta'))throw Error('Back to region');
+ await page.locator('#navBack').click();if(!await page.evaluate(()=>page==='java')||!await page.locator('#navBack').isDisabled())throw Error('Back to home');
+ await page.locator('#navForward').click();if(!await page.evaluate(()=>page==='region'&&regionId==='jakarta'))throw Error('Forward to region');
+ await page.locator('#navForward').click();if(!await page.evaluate(()=>page==='station'&&station==='J'))throw Error('Forward to station');
+ await page.locator('#bayTabs [data-bay="B01"]').click();await page.evaluate(()=>setView([40,20,1600,708.333333]));
+ await page.locator('#bayTabs [data-bay="B02"]').click();await page.locator('#navBack').click();if(!await page.evaluate(()=>page==='bay'&&bayId==='B01'&&view[0]===40&&view[2]===1600))throw Error('Bay and camera restore');
+ await page.locator('#navForward').click();if(!await page.evaluate(()=>bayId==='B02'))throw Error('Forward to exact bay');
+ await page.locator('#navBack').click();await page.locator('#navHome').click();if(!await page.locator('#navForward').isDisabled()||!await page.evaluate(()=>page==='java'&&view[0]===0))throw Error('Home and forward branch');
+ const navLen=await page.evaluate(()=>navHistory.length);await page.locator('#navHome').click();if(await page.evaluate(()=>navHistory.length)!==navLen)throw Error('Duplicate home route');
+ await page.locator('#navBack').click();if(!await page.evaluate(()=>page==='bay'&&station==='J'&&bayId==='B01'))throw Error('Back from home');
+ await page.locator('#stationNav').click();
+ // Exercise visual semantics on actual render primitives (not inferred from screenshots).
+ const visual=await page.evaluate(()=>{const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.innerHTML=[500,150,70,'off','grounded'].map((key,i)=>line(0,i*10,10,i*10,palette[key])).join('');canvas.append(g);const result=[...g.children].map(n=>({stroke:n.getAttribute('stroke'),filter:getComputedStyle(n).filter}));g.remove();return result});
+ if(visual.slice(0,3).some(v=>v.filter==='none')||visual[3].stroke!=='#ffffff'||visual.slice(3).some(v=>v.filter!=='none'))throw Error('Energy visual semantics: '+JSON.stringify(visual));
  await mkdir('showroom-evidence',{recursive:true});await page.screenshot({path:'showroom-evidence/station-J.png'});
  for(const [id,station,leaf] of [['west','WN','wr01'],['central','C','cr01'],['east','E3','er01']]){
   await page.locator('[data-nav="java"]').click();await page.locator('[data-station="'+station+'"]').click();await page.waitForFunction(id=>page==="region"&&regionId===id,id);await page.evaluate(async()=>{await document.fonts.ready;await Promise.all(canvas.getAnimations().map(a=>a.finished.catch(()=>{})))});await page.locator('[data-station="'+leaf+'"]').waitFor();await page.screenshot({path:'showroom-evidence/'+id+'-grid.png'});await page.locator('[data-station="'+leaf+'"]').click();await page.waitForFunction(leaf=>page==="station"&&station===leaf,leaf);await page.locator('#bayTabs [data-bay="B01"]').click();if(!await page.locator('[data-measurement]').count())throw Error('Regional station not operational '+leaf);
@@ -57,7 +72,7 @@ try{
   if(tr.id==='TR01'){await page.screenshot({path:'showroom-evidence/bay-IBT.png'});await page.locator('[data-tap="TR01"][data-dir="1"]').click();if(await page.evaluate(()=>m.regulators.TR01.tap)!==1)throw Error('Tap raise');await page.locator('[data-avr="TR01"][data-mode="AUTO"]').click();if(await page.evaluate(()=>m.regulators.TR01.mode)!=='AUTO')throw Error('AVR mode');await page.screenshot({path:'showroom-evidence/bay-IBT-avr.png'});await page.locator('[data-trend="TR01"][data-terminal="j150"]').click();if(await page.evaluate(()=>trendTerminal)!=='j150')throw Error('Wrong secondary trend terminal');await page.locator('#closeDrawer').click()}
  }
  await page.evaluate(()=>openStation('J'));await page.locator('#bayTabs [data-bay="B01"]').click();
- await page.locator('#bayTabs [data-bay="B01"]').click();await page.locator('#details').waitFor({state:'hidden'});if(!await page.locator('#title').textContent().then(t=>t.includes('Overhead Line')))throw Error('Bay name');if(await page.locator('#canvas text').filter({hasText:/^Control$/}).count())throw Error('Permanent CB card');await page.evaluate(()=>document.fonts.ready);if(!await page.evaluate(()=>document.fonts.check('900 19px Doto')&&document.fonts.check('400 14px Inter')))throw Error('Local font missing');if(!await page.locator('[data-reading]').allTextContents().then(v=>v.length&&v.every(x=>/(kV|A|MW|Mvar|MVA|Hz|p\.u\.)$/.test(x))))throw Error('Missing measurement unit');await meterCheck(page);await page.screenshot({path:'showroom-evidence/bay-J-B01.png'});await page.locator('[data-measurement]').first().screenshot({path:'showroom-evidence/meter-lcd.png'});
+ await page.locator('#bayTabs [data-bay="B01"]').click();await page.locator('#details').waitFor({state:'hidden'});if(!await page.locator('#title').textContent().then(t=>t.includes('Overhead Line')))throw Error('Bay name');if(await page.locator('#canvas text').filter({hasText:/^Control$/}).count())throw Error('Permanent CB card');await page.evaluate(()=>document.fonts.ready);if(!await page.evaluate(()=>document.fonts.check('900 21px Doto')&&document.fonts.check('400 14px Inter')))throw Error('Local font missing');if(!await page.locator('[data-reading]').allTextContents().then(v=>v.length&&v.every(x=>/(kV|A|MW|Mvar|MVA|Hz|p\.u\.)$/.test(x))))throw Error('Missing measurement unit');await meterCheck(page);await page.screenshot({path:'showroom-evidence/bay-J-B01.png'});await page.locator('[data-measurement]').first().screenshot({path:'showroom-evidence/meter-lcd.png'});
  // V5.12: stable SBO geometry and DOM identity through selection, modal authorization and result.
  const ds=page.locator('rect[data-device="J/B01/DS-01A"]').last(),cb=page.locator('rect[data-device="J/B01/CB-01"]').last(),panel=page.locator('#details');
  await ds.click();await page.locator('[data-select="open"]').click();await page.locator('#commandDialog').waitFor({state:'visible'});
@@ -89,7 +104,7 @@ try{
  await page.locator('#soeCause').selectOption('');const box=await page.locator('#soeTitle').boundingBox();await page.mouse.move(box.x+100,box.y+10);await page.mouse.down();await page.mouse.move(box.x+145,box.y+40,{steps:5});await page.mouse.up();const moved=await page.locator('#soeTitle').boundingBox();if(moved.x<box.x+20)throw Error('SOE not movable');
  await page.screenshot({path:'showroom-evidence/soe-full.png'});await page.locator('#soeClose').click();await page.screenshot({path:'showroom-evidence/soe-dock.png'});
  if(await page.evaluate(()=>m.devices['J/B01/CB-01'].closed))throw Error('EXECUTE did not mutate canonical state');
- await page.locator('[data-nav="java"]').click();await page.locator('[data-station="J"]').click();await page.waitForFunction(()=>document.querySelector('#title').textContent==="Jakarta regional grid");await page.locator('[data-station="J"]').click();await page.locator('#bayTabs [data-bay="B01"]').click();if(await page.evaluate(()=>m.devices['J/B01/CB-01'].closed))throw Error('Navigation lost switching state');
+ await page.locator('[data-nav="java"]').click();await page.locator('[data-station="J"]').click();await page.waitForFunction(()=>document.querySelector('#title').textContent==="Jakarta regional grid");await page.locator('[data-station="J"]').click();await page.locator('#bayTabs [data-bay="B01"]').click();if(await page.evaluate(()=>m.devices['J/B01/CB-01'].closed))throw Error('Navigation lost switching state');await page.locator('#navHome').click();await page.locator('#navBack').click();if(!await page.evaluate(()=>page==='bay'&&bayId==='B01'&&!m.devices['J/B01/CB-01'].closed))throw Error('History lost switching state');
  for(const id of await page.evaluate(()=>m.buses.map(b=>b.id))){
   await page.evaluate(id=>openStation(id),id);
   for(const bay of await page.evaluate(()=>S().groups.map(g=>g.id))){
