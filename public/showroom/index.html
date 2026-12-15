@@ -45,10 +45,10 @@ function geography(){
  else{s+=label(710,270,"J A V A  S E A")+label(610,735,"I N D I A N  O C E A N")+label(87,207,"SUMATRA")+label(320,460,"BANTEN")+label(510,512,"WEST JAVA")+label(915,578,"CENTRAL JAVA")+label(1435,665,"EAST JAVA")+label(1455,437,"MADURA")+label(1740,800,"BALI");}
  const shown=m.edges.filter(e=>visible(B(e.a))&&visible(B(e.b))&&(profile==="all"||B(e.a).kv===500&&B(e.b).kv===500));
  for(const e of shown){const a=B(e.a),b=B(e.b),[x,y]=xy(a),[u,v]=xy(b),f=snap.flows[e.id],c=stateColor(Math.min(a.kv,b.kv),f.state);if(a.kv===b.kv)s+=line(x,y,u,v,c,a.kv===500?3:1.7);else{const mx=(x+u)/2,my=(y+v)/2;s+=line(x,y,mx,my,stateColor(a.kv,f.state),2.5)+line(mx,my,u,v,stateColor(b.kv,f.state),2);}
- if(regional&&a.kv===b.kv&&a.kv===500)s+=text((x+u)/2,(y+v)/2-8,round(f.mw)+" MW","small");}
- for(const b of m.buses){if(!visible(b)||profile==="500"&&b.kv!==500)continue;const [x,y]=xy(b),n=b.kv===500?10:7;s+=box(x-n,y-n,n*2,n*2,busColor(b.id),"#10161c",'class="hit" data-station="'+b.id+'"')+box(x-n/2,y-n/2,n,n,busColor(b.id),busColor(b.id),'pointer-events="none"');if(regional||b.kv===500)s+=text(x+12,y-13,regional?b.name:b.id+" · "+b.name.replace(/ (JAVA )?/," "),regional?"small":"mapLabel");}
+ if(regional&&a.kv===b.kv&&a.kv===500)s+=text((x+u)/2,(y+v)/2+(e.id==="L01"?20:e.id==="L08"?-14:-8),round(f.mw)+" MW","small");}
+ for(const b of m.buses){if(!visible(b)||profile==="500"&&b.kv!==500)continue;const [x,y]=xy(b),n=b.kv===500?10:7;s+=box(x-n,y-n,n*2,n*2,busColor(b.id),"#10161c",'class="hit" data-station="'+b.id+'"')+box(x-n/2,y-n/2,n,n,busColor(b.id),busColor(b.id),'pointer-events="none"');if(regional||b.kv===500){const short=b.name.replace("CENTRAL JAVA","CENTRAL").replace("WEST JAVA","WEST").replace("EAST JAVA","EAST").replace("JAKARTA","JKT");const dx=!regional&&b.id==="J"?-7:12,dy=!regional&&b.id==="J"?25:!regional&&b.id==="N"?-20:-13;s+=text(x+dx,y+dy,regional?b.name:short,regional?"small":"mapLabel");}}
  s+=text(48,85,regional?"JAKARTA REGIONAL NETWORK":"JAVA TRANSMISSION NETWORK","title")+text(48,110,"Geographic coastline · representative training network · synthetic telemetry","small");
- if(!regional)s+=box(245,286,270,167,"#79dfd1","none",'class="hit" data-nav="region"')+text(253,279,"JAKARTA REGION  ›","small");
+ if(!regional)s+=box(245,286,270,167,"#79dfd1","none",'class="hit" data-nav="region"')+text(253,279,"JAKARTA REGION  ›","small");else s+=text(1435,85,"SELECT STATION TO OPEN SLD","small");
  return s;
 }
 function stationSLD(){const b=B(station),list=m.edges.filter(e=>e.a===station||e.b===station);let s=text(42,84,b.name+" · OVERALL SLD","title")+text(42,112,b.kv+" kV / "+(snap.live[b.id]?"ENERGIZED":"DE-ENERGIZED"),"numeric");s+=line(100,230,1820,230,busColor(b.id),5);
