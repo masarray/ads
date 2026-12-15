@@ -1,7 +1,7 @@
 name: Showroom SLD acceptance
 on:
   push:
-    branches: [showroom-v5.3-parity, showroom-v54-ibt, showroom-v55-soe, showroom-v56-measurements]
+    branches: [showroom-v5.3-parity, showroom-v54-ibt, showroom-v55-soe, showroom-v56-measurements, showroom-v57-contextual-hmi]
   workflow_dispatch:
 permissions:
   contents: read
