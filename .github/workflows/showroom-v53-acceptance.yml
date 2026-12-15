@@ -1,0 +1,35 @@
+name: Showroom V5.3 acceptance
+on:
+  push:
+    branches: [showroom-v5.3-parity]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/test-showroom-sbo.mjs
+      - name: Chromium qualification
+        run: |
+          npm install --prefix "$RUNNER_TEMP/showroom-browser" --no-save playwright@1.51.1
+          "$RUNNER_TEMP/showroom-browser/node_modules/.bin/playwright" install --with-deps chromium
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory public &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          for i in $(seq 1 15); do curl -fsS http://127.0.0.1:8765/showroom/ >/dev/null && break; sleep 1; done
+          SHOWROOM_PLAYWRIGHT="$RUNNER_TEMP/showroom-browser/node_modules/playwright" node scripts/test-showroom-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: V5.3-showroom-visual-evidence
+          path: showroom-evidence/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: V5.3-standalone-preview
+          path: public/showroom/
