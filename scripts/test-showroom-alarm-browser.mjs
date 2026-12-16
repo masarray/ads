@@ -38,11 +38,16 @@ try {
  console.log('PASS editable, prefilled demo login and click-only submission');
  await page.setViewportSize({width:1920,height:1080});
  await hmi.locator('#navHome').click();
- assert.equal(await hmi.locator('[data-generator]').count(),12);
+ assert.equal(await hmi.locator('[data-generator]').count(),15);
  assert(await hmi.locator('[data-grid-summary="gen"]').textContent());
  const g=hmi.locator('[data-generator="sur"]');await g.click();
  assert.match(await hmi.locator('#generatorTitle').innerText(),/Suralaya/);
  await hmi.locator('#generatorClose').click();
+ await hmi.locator('[data-station="md01"]').first().click();
+ await frame.waitForFunction(()=>page==="station"&&station==="md01");
+ await hmi.locator('#navUp').click();await frame.waitForFunction(()=>page==="region"&&regionId==="madura");
+ assert(await hmi.locator('[data-station="md04"]').count());
+ await hmi.locator('#navUp').click();await frame.waitForFunction(()=>page==="java"&&!zoomTarget);
  await frame.evaluate(()=>openRegion('jakarta',true));
  await hmi.locator('[data-station="J"]').first().click();
  await frame.waitForFunction(()=>page==="station");
