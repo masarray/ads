@@ -23,6 +23,22 @@ function topology(m){
  const generators=m.generators.map(g=>({...g,bus:roots[m.stations[g.bus].A]}));
  return {roots,buses:[...buses.values()],edges,generators};
 }
+// Governor setpoints are steady-state active-power references, not a dynamic turbine model.
+// Unassigned units balance remaining demand; all injections stay within unit capacity.
+function governorDispatch(units,supply){
+ const out={},manual=units.filter(g=>Number.isFinite(g.governorMW)),auto=units.filter(g=>!Number.isFinite(g.governorMW));
+ let assigned=0;for(const g of manual){out[g.id]=Math.max(0,Math.min(g.maxMW,g.governorMW));assigned+=out[g.id]}
+ const autoCap=auto.reduce((a,g)=>a+g.maxMW,0),autoSupply=Math.min(autoCap,Math.max(0,supply-assigned));
+ for(const g of auto)out[g.id]=autoCap?autoSupply*g.maxMW/autoCap:0;
+ const delta=supply-Object.values(out).reduce((a,v)=>a+v,0);
+ if(Math.abs(delta)>1e-9){const room=units.reduce((a,g)=>a+(delta>0?g.maxMW-out[g.id]:out[g.id]),0);if(room>0)for(const g of units){const share=delta>0?g.maxMW-out[g.id]:out[g.id];out[g.id]=Math.max(0,Math.min(g.maxMW,out[g.id]+delta*share/room))}}
+ return out;
+}
+function setGovernor(m,id,mw){
+ const g=m.generators.find(g=>g.id===id);
+ if(!g||!g.online||!Number.isFinite(mw)||mw<0||mw>g.maxMW)return false;
+ g.governorMW=mw;return true;
+}
 function solveReduced(m,t=0){
  const bus=new Map(m.buses.map(b=>[b.id,b])), adj=new Map(m.buses.map(b=>[b.id,[]]));const active=m.edges.filter(e=>e.aClosed&&e.bClosed&&e.aDS&&e.bDS&&!e.ground);
  for(const e of active){adj.get(e.a).push(e.b);adj.get(e.b).push(e.a)}
@@ -37,7 +53,7 @@ function solveReduced(m,t=0){
  for(const id of q){servedByBus[id]=demandByBus[id]*served;inj[id]=-servedByBus[id]}
  if(energized){
  // Bounded proportional dispatch among online equivalent plants. Reference is not an unlimited generator.
- for(const g of units){generation[g.id]=supply*g.maxMW/capacity;inj[g.bus]+=generation[g.id]}
+ const dispatch=governorDispatch(units,supply);for(const g of units){generation[g.id]=dispatch[g.id];inj[g.bus]+=generation[g.id]}
  inj[slack]-=q.reduce((a,id)=>a+inj[id],0);
  const ids=q.filter(id=>id!==slack), idx=new Map(ids.map((id,i)=>[id,i])),n=ids.length;
  const a=ids.map((id,i)=>Array.from({length:n+1},(_,j)=>j===n?inj[id]/1000:0));

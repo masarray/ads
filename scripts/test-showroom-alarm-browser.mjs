@@ -52,6 +52,19 @@ try {
  await hmi.locator('#generatorSelect').click();await hmi.locator('#generatorOperate').click();
  assert(await frame.evaluate(()=>snap.generation.sur>0));
  assert.match(await hmi.locator('#generatorSld').textContent(),/CLOSED/);
+ assert.equal(await hmi.locator('#generatorMeters .gen-meter').count(),8);
+ assert.match(await hmi.locator('#generatorMeters b').first().evaluate(e=>getComputedStyle(e).fontFamily),/Doto/);
+ assert(!/DC live/i.test(await hmi.locator('#generatorDialog').innerText()));
+ const target=await frame.evaluate(()=>Math.round(snap.generation.sur*.5));
+ await hmi.locator('#governorInput').fill(String(target));await hmi.locator('#governorApply').click();
+ assert(Math.abs(await frame.evaluate(()=>snap.generation.sur)-target)<.001);
+ await hmi.locator('#governorAuto').click();assert.equal(await frame.evaluate(()=>m.generators.find(g=>g.id==="sur").governorMW),undefined);
+ const before=await hmi.locator('#generatorDialog').boundingBox(),header=await hmi.locator('#generatorDrag').boundingBox();
+ await page.mouse.move(header.x+20,header.y+8);await page.mouse.down();await page.mouse.move(header.x+60,header.y+28,{steps:5});await page.mouse.up();
+ const after=await hmi.locator('#generatorDialog').boundingBox();assert(after.x>before.x+20,"generator panel movable");
+ const closeIds=["generatorClose","acClose","exportClose","alarmTestClose","reportClose","closeDetail","closeCommandDialog","closeModelInfo","soeClose"];
+ assert(await frame.evaluate(ids=>ids.every(id=>document.getElementById(id).classList.contains("icon-close")&&document.getElementById(id).innerHTML===document.getElementById("generatorClose").innerHTML),closeIds));
+
  await hmi.locator('#generatorClose').click();
  await hmi.locator('#acStudy').click();
  assert.match(await hmi.locator('#acStatus').innerText(),/Converged/);

@@ -81,3 +81,18 @@ const ac=new Function('const geoData='+geo+';\n'+engine+`
  return {lossMW:s.lossMW,generationMW:s.generationMW,demandMW:s.demandMW,residualMW:s.maxMismatch,iterations:s.iterations,analyticalVoltage:ref.voltage.b};
 `)();
 console.log("AC snapshot + analytical two-bus + nodal P/Q:",ac);
+
+const governor=new Function('const geoData='+geo+';\n'+engine+`
+ const m=model(),initial=solve(m),g=m.generators[0],target=Math.round(initial.generation[g.id]*.5);
+ const ck=(x,n)=>{if(!x)throw Error(n)};
+ ck(setGovernor(m,g.id,target),"valid setpoint");
+ let next=solve(m);ck(Math.abs(next.generation[g.id]-target)<1e-7,"reference applied to dispatch");
+ ck(Math.abs(next.totalGeneration-initial.totalGeneration)<1e-7&&next.residual<1e-6,"setpoint conserves power");
+ ck(m.generators.every(g=>next.generation[g.id]>=0&&next.generation[g.id]<=g.maxMW+1e-6),"bounded generation");
+ ck(!setGovernor(m,g.id,-1)&&!setGovernor(m,g.id,g.maxMW+1)&&!setGovernor(m,g.id,NaN),"invalid setpoints rejected");
+ ck(generatorSwitch(m,g.id,false),"generator opens");next=solve(m);ck(next.generation[g.id]===0&&!setGovernor(m,g.id,target),"offline setpoint unavailable");
+ const two=[{id:"x",maxMW:100,governorMW:100},{id:"y",maxMW:100,governorMW:100}];let d=governorDispatch(two,50);ck(d.x+d.y===50,"overspecified reference balances");
+ d=governorDispatch([{id:"x",maxMW:100,governorMW:0},{id:"y",maxMW:100}],180);ck(d.x===80&&d.y===100,"capacity-limited balancing");
+ return {target,actual:solve(m).generation[g.id],balanced:next.residual};
+`)();
+console.log("Governor dispatch, capacity limits and offline validation PASS",governor);
