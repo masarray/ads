@@ -36,6 +36,34 @@ try {
  assert.match(await hmi.locator('#sessionButton').innerText(),/Logout/);
  await hmi.locator('#sessionButton').click();
  console.log('PASS editable, prefilled demo login and click-only submission');
+ await page.setViewportSize({width:1920,height:1080});
+ await hmi.locator('#navHome').click();
+ assert.equal(await hmi.locator('[data-generator]').count(),12);
+ assert(await hmi.locator('[data-grid-summary="gen"]').textContent());
+ const g=hmi.locator('[data-generator="sur"]');await g.click();
+ assert.match(await hmi.locator('#generatorTitle').innerText(),/Suralaya/);
+ await hmi.locator('#generatorClose').click();
+ await frame.evaluate(()=>openRegion('jakarta',true));
+ await hmi.locator('[data-station="J"]').first().click();
+ await frame.waitForFunction(()=>page==="station");
+ await hmi.locator('rect[data-device]').first().click();
+ await frame.waitForFunction(()=>page==="bay");
+ assert.equal(await frame.evaluate(()=>detail),false);
+ await hmi.locator('rect[data-device]').first().click();
+ await frame.waitForFunction(()=>detail);
+ await hmi.locator('#closeDetail').click();
+ const wheel=async()=>{const b=await hmi.locator('#canvas').boundingBox();await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.wheel(0,200);await page.waitForTimeout(620)};
+ await wheel();await frame.waitForFunction(()=>page==="station");
+ await wheel();await frame.waitForFunction(()=>page==="region");
+ await wheel();await frame.waitForFunction(()=>page==="java"&&!zoomTarget);
+ // Open one feeder at both associated breakers: active transfer becomes 0, even if the remote side remains energized.
+ await frame.evaluate(()=>{const p=m.ports.L01.J;for(const id of m.devices[p.ds].requires)m.devices[id].closed=false;render();openRegion('jakarta',true)});
+ assert(await hmi.locator('[data-flow-warning="L01"]').count());
+ assert(await hmi.locator('[data-flow-warning="L01"]').isVisible());
+ assert.equal(await hmi.locator('[data-flow-edge="L01"]').textContent(),'0.00 MW');
+ await frame.evaluate(()=>{m=model();initRegulators(m);alarmRecords.clear();render()});
+ console.log('PASS generation inspect, equipment drilldown, wheel hierarchy and interrupted MW marker');
+
  for(const [width,height] of [[1280,720],[1920,1080],[3840,2160]]){
   await page.setViewportSize({width,height});
   for(const count of [0,1,80]){
