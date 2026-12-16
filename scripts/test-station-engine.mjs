@@ -61,3 +61,23 @@ const flowResult=new Function('const geoData='+geo+';\n'+engine+'\n'+mapHelpers+
  return {checks,branches:m.edges.length,stations:m.buses.length};
 `)();
 console.log("Power Flow Lite:",flowResult);
+
+const ac=new Function('const geoData='+geo+';\n'+engine+`
+ const assert=(x,n)=>{if(!x)throw Error(n)};
+ const m=model(),topo=topology(m),dc=solveReduced(topo),s=acSnapshot(topo,dc);
+ assert(s.ok,s.reason);assert(s.lossMW>0,"positive series losses");
+ assert(Math.abs(s.generationMW-s.demandMW-s.lossMW)<1e-5,"AC system balance");
+ for(const [id,b] of Object.entries(s.bus)){
+  let p=0,q=0;for(const e of topo.edges){const f=s.branches[e.id];if(!f)continue;if(e.a===id){p+=f.pa;q+=f.qa}if(e.b===id){p+=f.pb;q+=f.qb}}
+  assert(Math.abs(p-b.p)<1e-6&&Math.abs(q-b.q)<1e-6,"AC P/Q nodal balance");
+ }
+ // Independent analytical 2-bus, series reactance, constant PQ load.
+ const net={buses:[{id:"a",p:0,kv:500,x:0},{id:"b",p:-100,kv:500,x:0}],generators:[{id:"g",bus:"a",online:true,maxMW:200}],edges:[{id:"e",a:"a",b:"b",x:.2,r:0,aClosed:true,bClosed:true,aDS:true,bDS:true}]};
+ const ref=acSnapshot(net),P=.1,Q=P*Math.tan(Math.acos(.98)),X=.2,c=2*Q*X-1,expected=Math.sqrt((-c+Math.sqrt(c*c-4*X*X*(P*P+Q*Q)))/2);
+ assert(ref.ok&&Math.abs(ref.voltage.b-expected)<1e-8,"analytical AC voltage");
+ assert(Math.abs(ref.branches.e.pb+100)<1e-6&&Math.abs(ref.branches.e.qb+Q*1000)<1e-6,"analytical PQ receiving end");
+ m.generators[0].online=false;const out=acSnapshot(topology(m));assert(out.ok&&!(m.generators[0].id in out.generation),"generator trip AC snapshot");
+ for(const g of m.generators)g.online=false;const black=acSnapshot(topology(m));assert(black.ok&&black.generationMW===0&&black.demandMW===0,"blackout has no AC transfer");
+ return {lossMW:s.lossMW,generationMW:s.generationMW,demandMW:s.demandMW,residualMW:s.maxMismatch,iterations:s.iterations,analyticalVoltage:ref.voltage.b};
+`)();
+console.log("AC snapshot + analytical two-bus + nodal P/Q:",ac);

@@ -85,3 +85,50 @@ function operateCommand(m,selection,now){if(!selection)return "No selection";if(
 function transferDirection(flow){
  return flow?.state==="live"&&flow.aState==="live"&&flow.bState==="live"&&Number.isFinite(flow.mw)&&Math.abs(flow.mw)>=0.5?Math.sign(flow.mw):0;
 }
+
+// V5.25: bounded, on-demand AC snapshot. Independent from the live DC scenario,
+// so a divergent or infeasible AC case never contaminates switching indications.
+function acSnapshot(m,dc=solveReduced(m)){
+ const result={ok:true,reason:"",lossMW:0,voltage:{},angle:{},branches:{},generation:{},bus:{},maxMismatch:0,iterations:0};
+ const fail=reason=>({ok:false,reason});
+ const bus=new Map(m.buses.map(b=>[b.id,b])), active=m.edges.filter(e=>e.aClosed&&e.bClosed&&e.aDS&&e.bDS&&!e.ground);
+ const pf=.98, tq=Math.tan(Math.acos(pf)),base=1000;
+ for(const island of dc.islands){
+  if(!island.energized){for(const id of island.ids)result.voltage[id]=0;continue}
+  if(island.unserved>1e-6)return fail("Insufficient generation for the AC case");
+  const ids=island.ids,n=ids.length,idx=new Map(ids.map((id,i)=>[id,i])),sl=idx.get(island.slack);
+  const gens=(m.generators||[]).filter(g=>g.online&&g.maxMW>0&&idx.has(g.bus));
+  const pv=new Set(gens.map(g=>idx.get(g.bus))), ang=ids.map((_,i)=>i).filter(i=>i!==sl),pq=ang.filter(i=>!pv.has(i)),k=ang.length+pq.length;
+  if(n>150)return fail("AC snapshot size limit");
+  const G=Array.from({length:n},()=>new Float64Array(n)), B=G.map(()=>new Float64Array(n));
+  const edges=active.filter(e=>idx.has(e.a)&&idx.has(e.b)).map(e=>{const i=idx.get(e.a),j=idx.get(e.b),r=e.r??.08*e.x,x=e.x,z=r*r+x*x;return {e,i,j,g:r/z,b:-x/z}});
+  for(const {i,j,g,b} of edges){G[i][i]+=g;G[j][j]+=g;G[i][j]-=g;G[j][i]-=g;B[i][i]+=b;B[j][j]+=b;B[i][j]-=b;B[j][i]-=b}
+  const V=new Float64Array(n).fill(1), d=new Float64Array(n), P=new Float64Array(n),Q=new Float64Array(n);
+  const p=ids.map(id=>dc.inj[id]/base),q=ids.map(id=>-(dc.servedByBus[id]||0)*tq/base);
+  const calc=()=>{for(let i=0;i<n;i++){let a=0,b=0;for(let j=0;j<n;j++){const h=d[i]-d[j],c=Math.cos(h),s=Math.sin(h);a+=V[i]*V[j]*(G[i][j]*c+B[i][j]*s);b+=V[i]*V[j]*(G[i][j]*s-B[i][j]*c)}P[i]=a;Q[i]=b}};
+  let converged=false;
+  for(let iter=0;iter<=14;iter++){
+   calc();const mismatch=[...ang.map(i=>p[i]-P[i]),...pq.map(i=>q[i]-Q[i])],err=Math.max(0,...mismatch.map(Math.abs));
+   if(err<1e-9){result.maxMismatch=Math.max(result.maxMismatch,err*base);result.iterations=Math.max(result.iterations,iter);converged=true;break}
+   if(iter===14||!Number.isFinite(err))break;
+   const J=Array.from({length:k},()=>new Float64Array(k+1));
+   for(let a=0;a<k;a++){
+    const real=a<ang.length,i=real?ang[a]:pq[a-ang.length];J[a][k]=mismatch[a];
+    for(let b=0;b<k;b++){
+     const phase=b<ang.length,j=phase?ang[b]:pq[b-ang.length],h=d[i]-d[j],c=Math.cos(h),s=Math.sin(h);
+     J[a][b]=phase?(real?(i===j?-Q[i]-B[i][i]*V[i]**2:V[i]*V[j]*(G[i][j]*s-B[i][j]*c)):(i===j?P[i]-G[i][i]*V[i]**2:-V[i]*V[j]*(G[i][j]*c+B[i][j]*s))):(real?(i===j?P[i]/V[i]+G[i][i]*V[i]:V[i]*(G[i][j]*c+B[i][j]*s)):(i===j?Q[i]/V[i]-B[i][i]*V[i]:V[i]*(G[i][j]*s-B[i][j]*c)));
+    }
+   }
+   for(let i=0;i<k;i++){let h=i;for(let j=i+1;j<k;j++)if(Math.abs(J[j][i])>Math.abs(J[h][i]))h=j;[J[i],J[h]]=[J[h],J[i]];if(Math.abs(J[i][i])<1e-11)return fail("Singular AC Jacobian");for(let j=i+1;j<k;j++){const f=J[j][i]/J[i][i];for(let l=i+1;l<=k;l++)J[j][l]-=f*J[i][l];J[j][i]=0}}
+   const dx=new Float64Array(k);for(let i=k-1;i>=0;i--){let v=J[i][k];for(let j=i+1;j<k;j++)v-=J[i][j]*dx[j];dx[i]=v/J[i][i]}
+   const step=Math.min(1,.15/Math.max(.15,...dx.map(Math.abs)));ang.forEach((i,j)=>d[i]+=step*dx[j]);pq.forEach((i,j)=>V[i]+=step*dx[ang.length+j]);if(V.some(v=>!Number.isFinite(v)||v<.4||v>1.6))return fail("Voltage solution outside AC domain");
+  }
+  if(!converged)return fail("AC solution did not converge");
+  const slackG=gens.filter(g=>idx.get(g.bus)===sl),slackPower=P[sl]*base+(dc.servedByBus[ids[sl]]||0),slackCap=slackG.reduce((s,g)=>s+g.maxMW,0);
+  if(slackPower< -1e-6||slackPower>slackCap+1e-6)return fail("Reference generation exceeds modeled capacity");
+  for(const g of gens)result.generation[g.id]=idx.get(g.bus)===sl?slackPower*g.maxMW/slackCap:dc.generation[g.id];
+  ids.forEach((id,i)=>{result.voltage[id]=V[i];result.angle[id]=d[i];result.bus[id]={p:P[i]*base,q:Q[i]*base,demand:dc.servedByBus[id]||0}});
+  for(const {e,i,j,g,b} of edges){const h=d[i]-d[j],c=Math.cos(h),s=Math.sin(h),v=V[i]*V[j];const pa=(g*V[i]**2-v*(g*c+b*s))*base,pb=(g*V[j]**2-v*(g*c-b*s))*base,qa=(-b*V[i]**2-v*(g*s-b*c))*base,qb=(-b*V[j]**2-v*(-g*s-b*c))*base;result.branches[e.id]={pa,pb,qa,qb,loss:pa+pb};result.lossMW+=pa+pb}
+ }
+ result.generationMW=Object.values(result.generation).reduce((a,b)=>a+b,0);result.demandMW=dc.totalDemand-dc.unserved;return result;
+}

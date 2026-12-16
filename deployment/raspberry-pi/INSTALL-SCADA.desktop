@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Install / Repair SCADA V5.24
+Name=Install / Repair SCADA V5.25
 Comment=Smart offline SCADA setup and automatic kiosk boot
-Exec=bash /boot/firmware/SCADA-SMART-INSTALLER-V5.24.sh
+Exec=bash /boot/firmware/SCADA-SMART-INSTALLER-V5.25.sh
 Icon=system-software-install
 Terminal=true
 Categories=System;
