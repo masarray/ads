@@ -8,7 +8,7 @@ trap 'rm -rf -- "$tmp"' EXIT
 log=/var/log/scada-deploy.log
 # Bound persistent setup log to the latest run, and mirror to boot partition when available.
 exec > >(tee "$log") 2>&1
-echo "SCADA Smart Installer V5.32 — $(date -Is)"
+echo "SCADA Smart Installer V5.33 — $(date -Is)"
 line=$(awk '/^__SCADA_PAYLOAD_BELOW__$/ {print NR+1;exit}' "$0")
 tail -n +"$line" "$0" > "$tmp/payload.tar.gz"
 echo "@PAYLOAD_SHA256@  $tmp/payload.tar.gz" | sha256sum -c -

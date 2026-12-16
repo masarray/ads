@@ -44,6 +44,7 @@ const flowResult=new Function('const geoData='+geo+';\n'+engine+'\n'+mapHelpers+
  // Existing SVG is retained as flow reverses or crosses the deadband.
  let page="java",regionId="jakarta",profile="500",sldRenderKey="",hoverRegion="",mapRenderKey=[page,regionId,profile,...m.edges.map(e=>{const f=snap.flows[e.id];return f.state+":"+f.aState+":"+f.bState+":"+flowWarning(f)+":"+(f.issue?.device||f.issue?.kind||"")}),...m.buses.map(b=>snap.live[b.id]?1:0),...m.generators.map(g=>g.online+":"+snap.local[g.portId].interrupted)].join("|");
  const node={dataset:{powerFlow:"L02",direction:"-1",speed:flowSpeed(f.L02)}}, label={dataset:{flowEdge:"L02"},textContent:mapFlowLabel(f.L02)};
+ const $=id=>({querySelectorAll:()=>[]});
  const canvas={querySelectorAll:q=>q==="[data-power-flow]"?[node]:q==="[data-flow-edge]"?[label]:[],set innerHTML(v){throw Error("map rebuilt on MW update")}};
  snap.flows.L02.mw=700;renderCanvas();ck(node.dataset.direction==="1"&&node.dataset.speed==="fast"&&label.textContent==="+700.00 MW","in-place flow reversal");
  snap.flows.L02.mw=0;ck(transferDirection(snap.flows.L02)===0&&mapFlowLabel(snap.flows.L02)==="0.00 MW"&&!flowWarning(snap.flows.L02),"healthy zero is not an alarm");
