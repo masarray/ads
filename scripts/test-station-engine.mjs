@@ -3,3 +3,48 @@ const src=fs.readFileSync(new URL('../public/showroom/index.html',import.meta.ur
 const geo=src.match(/const geoData=(.*?);\n/s)[1];
 const engine=fs.readFileSync(new URL('../public/showroom/station-engine.js',import.meta.url),'utf8');
 console.log(JSON.stringify(new Function('const geoData='+geo+';\n'+engine+"const m=model(),checks=[];function ck(n,x){if(!x)throw Error(n);checks.push(n)}const normal=solve(m),old=solveReduced({buses:geoData.buses,edges:geoData.edges.map(e=>({...e,aDS:true,bDS:true}))});\nck(\"all mapped stations\",Object.keys(m.stations).length===m.buses.length);ck(\"every circuit has two physical ends\",m.edges.every(e=>m.ports[e.id]?.[e.a]&&m.ports[e.id]?.[e.b]));\nck(\"unique equipment IDs\",Object.keys(m.devices).every(k=>m.devices[k].id===k));ck(\"all 500 kV groups have 3 independent CBs\",Object.values(m.stations).filter(s=>s.kv===500).every(s=>s.groups.every(g=>g.chain.length===3&&new Set(g.chain.map(c=>c.cb)).size===3)));\nck(\"initial electrical equivalence\",m.edges.every(e=>Math.abs(normal.flows[e.id].mw-old.flows[e.id].mw)<1e-6));ck(\"normal balance\",normal.residual<1e-6&&!normal.conflict);\nconst e=m.edges.find(e=>e.id===\"TR03\"),p=m.ports[e.id][e.a],cb=m.devices[p.ds].requires,remote=m.ports[e.id][e.b];\nck(\"unselected execute rejected\",!!operateCommand(m,null,0));ck(\"DS cannot open with associated CBs closed\",!!selectCommand(m,p.ds,false,0).error);\nlet sel=selectCommand(m,cb[0],false,0);ck(\"select has no mutation\",m.devices[cb[0]].closed&&!sel.error);ck(\"expired select rejected\",!!operateCommand(m,sel,15000));ck(\"one CB opens\",!operateCommand(m,sel,1));ck(\"alternate diameter supply maintained\",Math.abs(solve(m).flows[e.id].mw-normal.flows[e.id].mw)<1e-6);\nck(\"second associated CB opens\",command(m,cb[1],false));ck(\"isolated transformer load loses voltage\",!solve(m).live.t150&&Math.abs(solve(m).flows[e.id].mw)<1e-6);ck(\"local DS opens\",command(m,p.ds,false));ck(\"earth switch isolated\",command(m,p.es,true)&&solve(m).states[p.node]===\"grounded\");ck(\"closing DS onto grounded terminal rejected\",!command(m,p.ds,true));ck(\"remote terminal not grounded across transformer\",solve(m).states[remote.node]!==\"grounded\");ck(\"earth removed\",command(m,p.es,false));ck(\"local DS closes\",command(m,p.ds,true));ck(\"restoration\",cb.every(id=>command(m,id,true))&&solve(m).live.t150);\nlet min=Infinity,max=0,residual=0;for(let t=0;t<360;t++){const s=solve(m,t);residual=Math.max(residual,s.residual);for(const e of m.edges){const f=s.flows[e.id];if(e.regionalOnly){if(!Number.isFinite(f.ia)||!Number.isFinite(f.ib)||f.ia<0||f.ib<0||f.ia>1600||f.ib>1600)throw Error(\"regional feeder current\");continue}min=Math.min(min,f.ia,f.ib);max=Math.max(max,f.ia,f.ib)}}ck(\"360-sample current and balance\",min>=300&&max<=1600&&residual<1e-6);\nreturn {checks,min,max,residual,stations:Object.keys(m.stations).length,diameters:Object.values(m.stations).flatMap(s=>s.groups).filter(g=>g.type===\"diameter\").length,bays:Object.values(m.stations).flatMap(s=>s.groups).length,devices:Object.keys(m.devices).length,nodes:Object.keys(m.nodes).length};")(),null,2));
+
+
+// V5.19: power-flow rendering is a projection of the canonical solved snapshot.
+const mapHelpers=src.slice(src.indexOf('function mapFlowLabel('),src.indexOf('function geography('));
+const updateCanvas=src.slice(src.indexOf('function renderCanvas('),src.indexOf('function mapFlowLabel('));
+const flowResult=new Function('const geoData='+geo+';\n'+engine+'\n'+mapHelpers+'\n'+updateCanvas+`
+ const m=model();let snap=solve(m),checks=0;
+ function ck(x,name){if(!x)throw Error(name);checks++}
+ const fmtMeas=n=>n.toFixed(2);
+ const E=id=>m.edges.find(e=>e.id===id), B=id=>m.buses.find(b=>b.id===id);
+ const f=snap.flows;
+ ck(transferDirection(f.L01)===1,"forward MW");
+ ck(transferDirection(f.L02)===-1,"reverse MW");
+ ck(mapFlowLabel(f.L01).startsWith("+"),"explicit positive sign");
+ ck(mapFlowLabel(f.L02).startsWith("-"),"explicit negative sign");
+ for(const mw of [NaN,Infinity,0,.49,-.49])ck(transferDirection({...f.L01,mw})===0,"invalid or near-zero flow");
+ for(const state of ["off","grounded"])ck(transferDirection({...f.L01,state})===0,"non-live state");
+ ck(transferDirection({...f.L01,bState:"off"})===0,"open remote terminal");
+ ck(transferDirection({...f.L01,aState:"grounded"})===0,"grounded terminal");
+ const line=E("L02"),a=B(line.a),b=B(line.b);
+ let marker=flowOverlay(line,a.x,a.y,b.x,b.y,500);
+ ck(marker.includes('data-direction="-1"')&&marker.includes('class="power-flow-motion"'),"negative SVG arrow");
+ ck(flowOverlay(line,-200,400,100,400,500).includes("translate(56.00 400.00)"),"partly visible line");
+ ck(flowOverlay(line,-200,10,-100,10,500)==="","offscreen line");
+ ck(flowOverlay(line,20,100,44,100,500).includes('data-short="true"'),"short line remains static");
+ // Existing SVG is retained as flow reverses or crosses the deadband.
+ let page="java",regionId="jakarta",profile="500",sldRenderKey="",hoverRegion="",mapRenderKey=[page,regionId,profile,...m.edges.map(e=>{const f=snap.flows[e.id];return f.state+":"+f.aState+":"+f.bState}),...m.buses.map(b=>snap.live[b.id]?1:0)].join("|");
+ const node={dataset:{powerFlow:"L02",direction:"-1",speed:flowSpeed(f.L02)}}, label={dataset:{flowEdge:"L02"},textContent:mapFlowLabel(f.L02)};
+ const canvas={querySelectorAll:q=>q==="[data-power-flow]"?[node]:[label],set innerHTML(v){throw Error("map rebuilt on MW update")}};
+ snap.flows.L02.mw=700;renderCanvas();ck(node.dataset.direction==="1"&&node.dataset.speed==="fast"&&label.textContent==="+700.00 MW","in-place flow reversal");
+ snap.flows.L02.mw=0;renderCanvas();ck(node.dataset.direction==="0"&&label.textContent==="0.00 MW","stop at zero");
+ // Distributed balancing: every source participates, each island is balanced.
+ const normal=solve(m,50),topo=topology(m);
+ const gen=topo.buses.filter(b=>b.source&&b.p>0);
+ const fractions=gen.map(b=>normal.inj[b.id]/b.p);
+ ck(Math.max(...fractions)-Math.min(...fractions)<1e-12,"distributed participation");
+ ck(normal.residual<1e-6,"balance");
+ const e=E("TR03"),p=m.ports[e.id][e.a];
+ for(const cb of m.devices[p.ds].requires)ck(command(m,cb,false),"open transformer breaker");
+ ck(transferDirection(solve(m).flows[e.id])===0,"isolated transformer arrow stops");
+ ck(command(m,p.ds,false)&&command(m,p.es,true),"earth isolated circuit");
+ ck(transferDirection(solve(m).flows[e.id])===0,"grounded arrow stops");
+ return {checks,branches:m.edges.length,stations:m.buses.length};
+`)();
+console.log("Power Flow Lite:",flowResult);

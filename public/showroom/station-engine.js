@@ -28,7 +28,15 @@ function solveReduced(m,t=0){
  const seen=new Set(),theta={},live={},inj={},flows={},islands=[];
  for(const b of m.buses){if(seen.has(b.id))continue;let q=[b.id];seen.add(b.id);for(let i=0;i<q.length;i++)for(const n of adj.get(q[i]))if(!seen.has(n)){seen.add(n);q.push(n)}
  const sources=q.filter(id=>bus.get(id).source),slack=sources[0], energized=!!slack;for(const id of q){live[id]=energized;theta[id]=0;const v=bus.get(id);inj[id]=energized?v.p*(v.p<0?1+.025*Math.sin(t/18+(v.x/300)):1):0}
- if(energized){inj[slack]=-q.filter(id=>id!==slack).reduce((s,id)=>s+inj[id],0);const ids=q.filter(id=>id!==slack), idx=new Map(ids.map((id,i)=>[id,i])),n=ids.length;
+ if(energized){
+ // Distributed active-power dispatch: the angle reference is not the sole generator.
+ // Synthetic generator participation is proportional to nominal positive injection.
+ const scheduled=sources.reduce((sum,id)=>sum+Math.max(0,inj[id]),0);
+ const demand=-q.filter(id=>!bus.get(id).source).reduce((sum,id)=>sum+inj[id],0);
+ if(scheduled>0&&demand>=0){for(const id of sources)inj[id]=Math.max(0,inj[id])*demand/scheduled;}
+ // Remove rounding residual (also handles a custom zero-weight source).
+ inj[slack]=-q.filter(id=>id!==slack).reduce((sum,id)=>sum+inj[id],0);
+ const ids=q.filter(id=>id!==slack), idx=new Map(ids.map((id,i)=>[id,i])),n=ids.length;
  const a=ids.map((id,i)=>Array.from({length:n+1},(_,j)=>j===n?inj[id]/1000:0));
  for(const e of active){if(!q.includes(e.a)||!q.includes(e.b))continue;const i=idx.get(e.a),j=idx.get(e.b),y=1/e.x;if(i!==undefined){a[i][i]+=y;if(j!==undefined)a[i][j]-=y}if(j!==undefined){a[j][j]+=y;if(i!==undefined)a[j][i]-=y}}
  for(let i=0;i<n;i++){let k=i;for(let j=i+1;j<n;j++)if(Math.abs(a[j][i])>Math.abs(a[k][i]))k=j;[a[i],a[k]]=[a[k],a[i]];const p=a[i][i];if(Math.abs(p)<1e-10)throw Error("Singular island");for(let j=i;j<=n;j++)a[i][j]/=p;for(let r=0;r<n;r++)if(r!==i){const f=a[r][i];for(let j=i;j<=n;j++)a[r][j]-=f*a[i][j]}}
@@ -63,3 +71,11 @@ function checkCommand(m,id,on){
 function command(m,id,on){if(checkCommand(m,id,on))return false;m.devices[id].closed=on;return true}
 function selectCommand(m,id,on,now){const error=checkCommand(m,id,on);return error?{error}:{id,on,expires:now+15000}}
 function operateCommand(m,selection,now){if(!selection)return "No selection";if(now>=selection.expires)return "Selection timeout";const error=checkCommand(m,selection.id,selection.on);return error||(!command(m,selection.id,selection.on)?"Operation rejected":"")}
+
+
+// MW sign is relative to edge a -> b, never a geographic compass direction.
+// Both terminals must be energized; one-ended charging/open or grounded lines
+// carry no simulated active transfer. A 0.5 MW display deadband prevents jitter.
+function transferDirection(flow){
+ return flow?.state==="live"&&flow.aState==="live"&&flow.bState==="live"&&Number.isFinite(flow.mw)&&Math.abs(flow.mw)>=0.5?Math.sign(flow.mw):0;
+}
