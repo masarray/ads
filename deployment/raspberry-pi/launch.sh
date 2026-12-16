@@ -23,7 +23,7 @@ while [[ ! -e "$flag" ]]; do
     fi
     echo "$(date -Is) HTTP ready; starting kiosk" > "$status"
     # Separate process group, so recovery cannot kill other Chromium sessions.
-    setsid "$browser" --kiosk --no-first-run --no-default-browser-check --noerrdialogs --disable-session-crashed-bubble --disable-background-networking --password-store=basic --user-data-dir="$runtime/scada-showroom-chromium" "$url" 9>&- >/dev/null 2>&1 &
+    setsid "$browser" --kiosk --no-first-run --no-default-browser-check --noerrdialogs --disable-session-crashed-bubble --disable-background-networking --password-store=basic --user-data-dir="$HOME/.config/scada-showroom/chromium" "$url" 9>&- >/dev/null 2>&1 &
     child=$!
     misses=0
     while kill -0 "$child" 2>/dev/null && [[ ! -e "$flag" ]]; do
@@ -34,3 +34,4 @@ while [[ ! -e "$flag" ]]; do
     stop
     sleep 3
 done
+

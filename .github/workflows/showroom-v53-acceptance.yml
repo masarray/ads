@@ -1,7 +1,7 @@
 name: Showroom SLD acceptance
 on:
   push:
-    branches: [showroom-v5.3-parity, showroom-v54-ibt, showroom-v55-soe, showroom-v56-measurements, showroom-v57-contextual-hmi, showroom-v58-operator-hmi, showroom-v59-island-drilldown, showroom-v510-polygon-gis, showroom-v511-instrument-hmi, showroom-v512-command-panel, showroom-v513-meter-hierarchy, showroom-v514-showroom-visual, showroom-v515-operator-polish]
+    branches: [showroom-v5.3-parity, showroom-v54-ibt, showroom-v55-soe, showroom-v56-measurements, showroom-v57-contextual-hmi, showroom-v58-operator-hmi, showroom-v59-island-drilldown, showroom-v510-polygon-gis, showroom-v511-instrument-hmi, showroom-v512-command-panel, showroom-v513-meter-hierarchy, showroom-v514-showroom-visual, showroom-v515-operator-polish, showroom-v516-session-historian]
   workflow_dispatch:
 permissions:
   contents: read
