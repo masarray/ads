@@ -66,7 +66,27 @@ try {
  await hmi.locator('#navHome').click();await page.waitForTimeout(240);
  console.log('PASS continuous wheel burst, cursor anchor, inverse zoom, node proximity and region hover');
 
- const g=hmi.locator('[data-generator="sur"]');await g.click();
+ await hmi.locator('[data-generator="pai"]').click();
+ await frame.waitForFunction(()=>page==="plant");
+ assert.equal(await hmi.locator('[data-gen-unit]').count(),8);
+ await hmi.locator('[data-gen-unit="3"]').click();
+ await frame.waitForFunction(()=>page==="unit");
+ assert.match(await hmi.locator('#generatorTitle').innerText(),/Paiton.*Unit 3/);
+ await hmi.locator('#generatorSelect').click();await hmi.locator('#submitAuth').click();
+ await hmi.locator('#generatorSelect').click();
+ assert(await hmi.locator('#generatorOperate').evaluate(e=>e.classList.contains("cmd-open")));
+ await hmi.locator('#generatorOperate').click();
+ assert(await frame.evaluate(()=>{const g=m.generators.find(g=>g.id==="pai");return unitMW(g,g.units.find(u=>u.id==="3"),snap)===0&&snap.generation.pai>0&&snap.residual<1e-6}));
+ assert(await hmi.locator('#unitAlarms .unack').count());
+ await hmi.locator('#unitAck').click();
+ await hmi.locator('#generatorSelect').click();assert(await hmi.locator('#generatorOperate').evaluate(e=>e.classList.contains("cmd-close")));await hmi.locator('#generatorOperate').click();
+ await hmi.locator('#unitAck').click();await hmi.locator('#unitReset').click();
+ assert.equal(await hmi.locator('#unitAlarms .active').count(),0);
+ await hmi.locator('#navUp').click();await frame.waitForFunction(()=>page==="plant");
+ await hmi.locator('#navHome').click();await page.waitForTimeout(260);
+ await hmi.locator('#sessionButton').click();
+ console.log("PASS Paiton unit SLD, independent switching, redispatch, alarm ACK RESET and command direction color");
+ const g=hmi.locator('[data-generator="sur"]');await g.click();await frame.waitForFunction(()=>page==="plant");await hmi.locator('[data-gen-unit="1"]').click();
  assert.match(await hmi.locator('#generatorTitle').innerText(),/Suralaya/);
  assert.match(await hmi.locator('#generatorSld').textContent(),/GSU/);
  await hmi.locator('#generatorSelect').click();
@@ -86,9 +106,8 @@ try {
  await hmi.locator('#governorInput').fill(String(target));await hmi.locator('#governorApply').click();
  assert(Math.abs(await frame.evaluate(()=>snap.generation.sur)-target)<.001);
  await hmi.locator('#governorAuto').click();assert.equal(await frame.evaluate(()=>m.generators.find(g=>g.id==="sur").governorMW),undefined);
- const before=await hmi.locator('#generatorDialog').boundingBox(),header=await hmi.locator('#generatorDrag').boundingBox();
- await page.mouse.move(header.x+20,header.y+8);await page.mouse.down();await page.mouse.move(header.x+60,header.y+28,{steps:5});await page.mouse.up();
- const after=await hmi.locator('#generatorDialog').boundingBox();assert(after.x>before.x+20,"generator panel movable");
+ const before=await hmi.locator('#generatorDialog').boundingBox(),main=await hmi.locator('main').boundingBox();
+ assert(Math.abs(before.width-main.width)<3&&Math.abs(before.height-main.height)<3,"individual generator is full canvas");
  const closeIds=["generatorClose","acClose","exportClose","alarmTestClose","reportClose","closeDetail","closeCommandDialog","closeModelInfo","soeClose"];
  assert(await frame.evaluate(ids=>ids.every(id=>document.getElementById(id).classList.contains("icon-close")&&document.getElementById(id).innerHTML===document.getElementById("generatorClose").innerHTML),closeIds));
 

@@ -144,3 +144,18 @@ const localCheck=new Function('const geoData='+geo+';\n'+engine+`
  return {generatorIncomers:m.generators.length,transformerLoadBanks:Object.keys(m.loads).length,localCircuits:Object.keys(m.local).length,loadShedMW:l.demand};
 `)();
 console.log("Local circuit electrical connectivity PASS",localCheck);
+
+const plantTest=new Function('const geoData='+geo+';\n'+engine+`
+ const m=model(),g=m.generators.find(g=>g.id==="pai"),u=g.units.find(u=>u.id==="3");const check=(x,msg)=>{if(!x)throw Error(msg)};
+ check(g.units.map(u=>u.id).join(",")==="1,2,3,5,6,7,8,9","actual Paiton unit enumeration");
+ const sum=s=>g.units.reduce((a,u)=>a+unitMW(g,u,s),0);
+ const normal=solve(m);check(Math.abs(sum(normal)-normal.generation.pai)<1e-7,"unit outputs sum to plant injection");
+ check(unitSwitch(m,g.id,u.id,false),"independent opening");const next=solve(m);
+ check(unitMW(g,u,next)===0&&next.generation.pai>0&&next.residual<1e-6&&Math.abs(sum(next)-next.generation.pai)<1e-7,"balanced unit trip");
+ check(g.units.every(u=>unitMW(g,u,next)<=u.capacity+1e-7),"capacity limit");
+ for(const u of g.units)if(u.online)check(unitSwitch(m,g.id,u.id,false),"remaining trip");
+ check(solve(m).generation.pai===0&&solve(m).local[g.portId].interrupted,"all units off");
+ check(unitSwitch(m,g.id,"3",true)&&solve(m).generation.pai>0,"single unit restored");
+ return {units:g.units.length,initialMW:normal.generation.pai,afterTripMW:next.generation.pai,residual:next.residual};
+`)();
+console.log("Plant unit dispatch PASS",plantTest);

@@ -1,6 +1,15 @@
+// Public nameplate ratings for Paiton; other plants remain explicitly equivalent until verified.
+const PAITON_UNITS=[[1,400],[2,400],[3,815],[5,610],[6,610],[7,615],[8,615],[9,660]];
+function plantUnits(g){const list=({pai:PAITON_UNITS,bat:[[1,1000],[2,1000]],cir:Array.from({length:8},(_,i)=>[i+1,126])})[g.id]||[[1,g.maxMW]],sum=list.reduce((a,u)=>a+u[1],0);return list.map(([id,rating])=>({id:String(id),rating,capacity:g.maxMW*rating/sum,online:true,equivalent:!["pai","bat","cir"].includes(g.id)}))}
+function unitOnline(g,u){return g.online&&u.online}
+function availableMW(g){return g.units?g.units.reduce((a,u)=>a+(unitOnline(g,u)?u.capacity:0),0):g.online?g.maxMW:0}
+function unitMW(g,u,snapshot){const cap=availableMW(g);return cap&&unitOnline(g,u)?(snapshot.generation[g.id]||0)*u.capacity/cap:0}
+function unitSwitch(m,id,uid,on){const g=m.generators.find(x=>x.id===id),u=g?.units.find(x=>x.id===uid);if(!u||typeof on!=="boolean"||unitOnline(g,u)===on)return false;if(g.units.length===1)return generatorSwitch(m,id,on);
+ const prior=g.units.map(x=>x.online),master=g.online;u.online=on;if(on&&!master){g.online=true;for(const other of g.units)if(other!==u)other.online=false}
+ if(on&&solve(m).conflict){g.units.forEach((x,i)=>x.online=prior[i]);g.online=master;return false}return true}
 // V5.3: canonical synthetic station node-breaker graph, reduced DC model.
 function model(){
- const m={buses:geoData.buses.map(b=>({...b})),edges:geoData.edges.map(e=>({...e})),generators:geoData.generators.map(g=>({...g})),nodes:{},devices:{},stations:{},ports:{},local:{},loads:{}};
+ const m={buses:geoData.buses.map(b=>({...b})),edges:geoData.edges.map(e=>({...e})),generators:geoData.generators.map(g=>({...g,units:plantUnits(g)})),nodes:{},devices:{},stations:{},ports:{},local:{},loads:{}};
  const node=(s,id,p=0,source=false)=>{const n=s.id+"/"+id;m.nodes[n]={id:n,kv:s.kv,x:s.x,p,source};return n};
  const dev=(s,g,name,type,a,b,closed=true)=>{const id=s.id+"/"+g.id+"/"+name;m.devices[id]={id,name,type,a,b,closed,station:s.id,group:g.id,requires:[]};g.devices.push(id);return id};
  const req=(id,cb)=>m.devices[id].requires=cb;
@@ -39,7 +48,7 @@ function topology(m,t=0){
  const roots=Object.fromEntries(Object.keys(parent).map(id=>[id,root(id)])),buses=new Map();
  for(const n of Object.values(m.nodes)){if(n.localLV)continue;const id=roots[n.id];let b=buses.get(id);if(!b){b={id,kv:n.kv,x:n.x,p:0,source:false};buses.set(id,b)}b.p+=n.p;b.source||=n.source;}
  const edges=m.edges.map(e=>({...e,a:roots[m.ports[e.id][e.a].node],b:roots[m.ports[e.id][e.b].node],aClosed:true,bClosed:true,aDS:true,bDS:true,ground:false}));
- const generators=m.generators.map(g=>({...g,bus:roots[g.terminal]}));
+ const generators=m.generators.map(g=>({...g,online:availableMW(g)>0,maxMW:availableMW(g),bus:roots[g.terminal]}));
  const loads={};
  for(const l of Object.values(m.loads)){
   const c=m.local[l.id],root=roots[l.node],n=m.nodes[l.node];
@@ -73,7 +82,7 @@ function governorDispatch(units,supply){
 }
 function setGovernor(m,id,mw){
  const g=m.generators.find(g=>g.id===id);
- if(!g||!g.online||!Number.isFinite(mw)||mw<0||mw>g.maxMW)return false;
+ if(!g||!availableMW(g)||!Number.isFinite(mw)||mw<0||mw>availableMW(g))return false;
  g.governorMW=mw;return true;
 }
 function solveReduced(m,t=0){
@@ -129,7 +138,7 @@ function solve(m,t=0){
  const regions={};for(const b of m.buses)regions[b.mapRegion]??={generation:0,demand:0,served:0,available:0,unserved:0,netImport:0,loss:0};
  const local={};let endDemand=0,endServed=0,distributionLoss=0;
  for(const c of Object.values(m.local)){const p=m.ports[c.id][c.a],t=terminal(p),root=topo.roots[p.node],connected=t.connected,state=t.state,gen=c.kind==="generator"?m.generators.find(g=>g.id===c.generator):null;
-  if(gen){const mw=-(res.generation[gen.id]||0),issue=!gen.online?{...t,kind:"generator",reason:"GENERATOR GCB OPEN",generator:gen.id,device:null}:terminalIssue(t);local[c.id]={mw,demand:0,connected,state,issue,interrupted:!!issue,aState:state,bState:state};continue}
+  if(gen){const mw=-(res.generation[gen.id]||0),issue=!availableMW(gen)?{...t,kind:"generator",reason:"GENERATOR GCB OPEN",generator:gen.id,device:null}:terminalIssue(t);local[c.id]={mw,demand:0,connected,state,issue,interrupted:!!issue,aState:state,bState:state};continue}
   const r=topo.loads[c.id],ratio=state==="live"&&res.demandByBus[root]>0?Math.min(1,res.servedByBus[root]/res.demandByBus[root]):0;
   const served=r.P*ratio,loss=r.loss*ratio,mw=r.input*ratio,q=r.Q*ratio,apparent=Math.hypot(mw,q),loading=apparent/c.ratingMVA;
   const lvLive=state==="live"&&m.devices[c.lvCB].closed;
@@ -141,7 +150,7 @@ function solve(m,t=0){
   const region=regions[m.buses.find(b=>b.id===c.a).mapRegion];region.demand+=r.endDemand;region.served+=served;region.loss+=loss;
   endDemand+=r.endDemand;endServed+=served;distributionLoss+=loss;
  }
- for(const g of m.generators){const b=m.buses.find(b=>b.id===g.bus),r=regions[b.mapRegion];r.generation+=res.generation[g.id]||0;if(g.online)r.available+=g.maxMW;}
+ for(const g of m.generators){const b=m.buses.find(b=>b.id===g.bus),r=regions[b.mapRegion];r.generation+=res.generation[g.id]||0;r.available+=availableMW(g);}
  for(const r of Object.values(regions)){r.unserved=r.demand-r.served;r.netImport=r.served+r.loss-r.generation;}
  return {...res,regions,live,flows:{...flows,...local},local,states,endDemand,endServed,distributionLoss,endUnserved:endDemand-endServed,conflict:[...groundRoots].some(r=>res.live[r]),reducedNodes:topo.buses.length};
 }
