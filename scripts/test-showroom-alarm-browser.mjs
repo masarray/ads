@@ -40,11 +40,31 @@ try {
  await hmi.locator('#navHome').click();
  assert.equal(await hmi.locator('[data-generator]').count(),15);
  assert(await hmi.locator('[data-grid-summary="gen"]').textContent());
- const zoomAtCenter=async()=>{const b=await hmi.locator('#canvas').boundingBox();await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.wheel(0,-180);await page.waitForTimeout(400)};
- await zoomAtCenter();assert(await frame.evaluate(()=>page==="java"&&view[2]<1920&&view[2]>1000),"island wheel stays geographic");
- await hmi.locator('#fit').click();
- await frame.evaluate(()=>openRegion('east',true));await zoomAtCenter();assert(await frame.evaluate(()=>page==="region"&&view[2]<1920&&view[2]>1000),"regional wheel stays geographic");
- await hmi.locator('#navHome').click();
+ // Real user wheel bursts: cursor anchored on open sea, no dropped notches; reversing during motion returns to original scale.
+ const box=await hmi.locator('#canvas').boundingBox(),px=box.x+box.width*.5,py=box.y+box.height*.20;
+ await page.mouse.move(px,py);
+ const anchor=await frame.evaluate(()=>{const r=canvas.getBoundingClientRect();return pointerAt({clientX:r.left+r.width*.5,clientY:r.top+r.height*.20},view)});
+ for(let i=0;i<3;i++){await page.mouse.wheel(0,-65);await page.waitForTimeout(30)}
+ await frame.waitForFunction(()=>!zoomTarget);
+ const inScale=await frame.evaluate(()=>view[2]);assert(inScale<1250&&inScale>1100,"three rapid notches accumulated");
+ const anchored=await frame.evaluate(()=>{const r=canvas.getBoundingClientRect();return pointerAt({clientX:r.left+r.width*.5,clientY:r.top+r.height*.20},view)});
+ assert(Math.hypot(anchor[0]-anchored[0],anchor[1]-anchored[1])<2,"cursor world anchor stable");
+ for(let i=0;i<3;i++){await page.mouse.wheel(0,65);await page.waitForTimeout(30)}
+ await frame.waitForFunction(()=>!zoomTarget);assert(await frame.evaluate(()=>page==="java"&&Math.abs(view[2]-1920)<1),"reversible zoom");
+ // Highlight derives from geometry, not event target (node overlay versus surrounding land).
+ const hover=await frame.evaluate(()=>{const n=canvas.querySelector('[data-station="J"]'),r=n.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+ const point=pointerAt({clientX:x,clientY:y},view),expected=regionForPoint(...point);n.dispatchEvent(new PointerEvent("pointermove",{bubbles:true,clientX:x,clientY:y}));const first=hoverRegion;
+ canvas.dispatchEvent(new PointerEvent("pointermove",{bubbles:true,clientX:x,clientY:y}));return {expected,first,second:hoverRegion}});
+ assert(hover.expected&&hover.expected===hover.first&&hover.first===hover.second,"region stays highlighted over grid node");
+ await frame.evaluate(()=>openRegion('east',true));
+ const targetNode=hmi.locator('#canvas [data-station="T"]');const r=await targetNode.boundingBox();assert(r);
+ await page.mouse.move(r.x+r.width/2,r.y+r.height/2);await page.mouse.wheel(0,-180);
+ await frame.waitForFunction(()=>page==="station"&&station==="T");
+ await page.waitForTimeout(250);await page.mouse.wheel(0,180);await frame.waitForFunction(()=>page==="region"&&!zoomTarget);
+ // Map-to-map rebase is mathematically continuous at the current pose, independent of aspect.
+ assert(await frame.evaluate(()=>{const v=[300,250,800,800*850/1920],r=localView(v,'region','east'),w=worldView(r,'region','east');return w.every((x,i)=>Math.abs(x-v[i])<1e-8)}));
+ await hmi.locator('#navHome').click();await page.waitForTimeout(240);
+ console.log('PASS continuous wheel burst, cursor anchor, inverse zoom, node proximity and region hover');
 
  const g=hmi.locator('[data-generator="sur"]');await g.click();
  assert.match(await hmi.locator('#generatorTitle').innerText(),/Suralaya/);
@@ -108,7 +128,7 @@ try {
  await hmi.locator('rect[data-device]').first().click();
  await frame.waitForFunction(()=>detail);
  await hmi.locator('#closeDetail').click();
- const wheel=async()=>{const b=await hmi.locator('#canvas').boundingBox();await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.wheel(0,200);await page.waitForTimeout(620)};
+ const wheel=async()=>{const b=await hmi.locator('#canvas').boundingBox();await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.wheel(0,200);await page.waitForTimeout(680)};
  await wheel();await frame.waitForFunction(()=>page==="station");
  await wheel();await frame.waitForFunction(()=>page==="region");
  await wheel();await frame.waitForFunction(()=>page==="java"&&!zoomTarget);
