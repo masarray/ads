@@ -23,6 +23,19 @@ try {
  const frame=page.frames().find(f=>f.url().endsWith('/showroom/'));
  await frame.evaluate(()=>document.fonts.ready);
  await frame.evaluate(()=>openRegion('west',true));
+ await hmi.locator('#sessionButton').click();
+ assert.equal(await hmi.locator('#commandUser').inputValue(),'demo');
+ assert.equal(await hmi.locator('#commandPassword').inputValue(),'demo');
+ await hmi.locator('#commandPassword').fill('wrong');
+ await hmi.locator('#submitAuth').click();
+ assert.match(await hmi.locator('#commandAuthError').innerText(),/Incorrect/);
+ await hmi.locator('#cancelAuth').click();
+ await hmi.locator('#sessionButton').click();
+ assert.equal(await hmi.locator('#commandPassword').inputValue(),'demo');
+ await hmi.locator('#submitAuth').click();
+ assert.match(await hmi.locator('#sessionButton').innerText(),/Logout/);
+ await hmi.locator('#sessionButton').click();
+ console.log('PASS editable, prefilled demo login and click-only submission');
  for(const [width,height] of [[1280,720],[1920,1080],[3840,2160]]){
   await page.setViewportSize({width,height});
   for(const count of [0,1,80]){

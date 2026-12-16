@@ -17,4 +17,6 @@ assert(src.includes('System normal · No unacknowledged alarms'));
 assert(src.includes('No matching unacknowledged alarms')&&src.includes('active acknowledged'));
 assert(src.includes('frame.src=href;content.replaceChildren(frame)'));
 assert(src.includes('exportState=null;$("exportContent").replaceChildren()'));
+assert(src.includes('$("commandPassword").value=auth?"demo":""'));
+assert(src.includes('(auth?$("submitAuth"):$("ackCommand")).focus()'));
 console.log('Wall alarm layout contract, explicit normal/filter states, secure CSV, PDF viewer/fallback and export cleanup PASS');
