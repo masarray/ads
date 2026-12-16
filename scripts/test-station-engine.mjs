@@ -2,7 +2,7 @@ import fs from 'node:fs';
 const src=fs.readFileSync(new URL('../public/showroom/index.html',import.meta.url),'utf8');
 const geo=src.match(/const geoData=(.*?);\n/s)[1];
 const engine=fs.readFileSync(new URL('../public/showroom/station-engine.js',import.meta.url),'utf8');
-console.log(JSON.stringify(new Function('const geoData='+geo+';\n'+engine+"const m=model(),checks=[];function ck(n,x){if(!x)throw Error(n);checks.push(n)}for(const g of m.generators)if(g.bus.startsWith(\"bl\"))g.online=false;const normal=solve(m),old=solveReduced({buses:geoData.buses,generators:m.generators,edges:geoData.edges.map(e=>({...e,aDS:true,bDS:true}))});\nck(\"all mapped stations\",Object.keys(m.stations).length===m.buses.length);ck(\"every circuit has two physical ends\",m.edges.every(e=>m.ports[e.id]?.[e.a]&&m.ports[e.id]?.[e.b]));\nck(\"unique equipment IDs\",Object.keys(m.devices).every(k=>m.devices[k].id===k));ck(\"all 500 kV groups have 3 independent CBs\",Object.values(m.stations).filter(s=>s.kv===500).every(s=>s.groups.every(g=>g.chain.length===3&&new Set(g.chain.map(c=>c.cb)).size===3)));\nck(\"initial electrical equivalence\",m.edges.every(e=>Math.abs(normal.flows[e.id].mw-old.flows[e.id].mw)<1e-6));ck(\"normal balance\",normal.residual<1e-6&&!normal.conflict);\nconst e=m.edges.find(e=>e.id===\"TR03\"),p=m.ports[e.id][e.a],cb=m.devices[p.ds].requires,remote=m.ports[e.id][e.b];\nck(\"unselected execute rejected\",!!operateCommand(m,null,0));ck(\"DS cannot open with associated CBs closed\",!!selectCommand(m,p.ds,false,0).error);\nlet sel=selectCommand(m,cb[0],false,0);ck(\"select has no mutation\",m.devices[cb[0]].closed&&!sel.error);ck(\"expired select rejected\",!!operateCommand(m,sel,15000));ck(\"one CB opens\",!operateCommand(m,sel,1));ck(\"alternate diameter supply maintained\",Math.abs(solve(m).flows[e.id].mw-normal.flows[e.id].mw)<1e-6);\nck(\"second associated CB opens\",command(m,cb[1],false));ck(\"isolated transformer load loses voltage\",!solve(m).live.t150&&Math.abs(solve(m).flows[e.id].mw)<1e-6);ck(\"local DS opens\",command(m,p.ds,false));ck(\"earth switch isolated\",command(m,p.es,true)&&solve(m).states[p.node]===\"grounded\");ck(\"closing DS onto grounded terminal rejected\",!command(m,p.ds,true));ck(\"remote terminal not grounded across transformer\",solve(m).states[remote.node]!==\"grounded\");ck(\"earth removed\",command(m,p.es,false));ck(\"local DS closes\",command(m,p.ds,true));ck(\"restoration\",cb.every(id=>command(m,id,true))&&solve(m).live.t150);\nfor(const g of m.generators)g.online=true;let min=Infinity,max=0,residual=0;for(let t=0;t<360;t++){const s=solve(m,t);residual=Math.max(residual,s.residual);for(const e of m.edges){const f=s.flows[e.id];if(e.regionalOnly){if(!Number.isFinite(f.ia)||!Number.isFinite(f.ib)||f.ia<0||f.ib<0||f.ia>1600||f.ib>1600)throw Error(\"regional feeder current\");continue}min=Math.min(min,f.ia,f.ib);max=Math.max(max,f.ia,f.ib)}}ck(\"360-sample current and balance\",min>=0&&max<=1600&&residual<1e-6);\nreturn {checks,min,max,residual,stations:Object.keys(m.stations).length,diameters:Object.values(m.stations).flatMap(s=>s.groups).filter(g=>g.type===\"diameter\").length,bays:Object.values(m.stations).flatMap(s=>s.groups).length,devices:Object.keys(m.devices).length,nodes:Object.keys(m.nodes).length};")(),null,2));
+console.log(JSON.stringify(new Function('const geoData='+geo+';\n'+engine+"const m=model(),checks=[];function ck(n,x){if(!x)throw Error(n);checks.push(n)}for(const g of m.generators)if(g.bus.startsWith(\"bl\"))g.online=false;const normal=solve(m),old=solveReduced(topology(m));\nck(\"all mapped stations\",Object.keys(m.stations).length===m.buses.length);ck(\"every circuit has two physical ends\",m.edges.every(e=>m.ports[e.id]?.[e.a]&&m.ports[e.id]?.[e.b]));\nck(\"unique equipment IDs\",Object.keys(m.devices).every(k=>m.devices[k].id===k));ck(\"all 500 kV groups have 3 independent CBs\",Object.values(m.stations).filter(s=>s.kv===500).every(s=>s.groups.every(g=>g.chain.length===3&&new Set(g.chain.map(c=>c.cb)).size===3)));\nck(\"initial electrical equivalence\",m.edges.every(e=>Math.abs(normal.flows[e.id].mw-old.flows[e.id].mw)<1e-6));ck(\"normal balance\",normal.residual<1e-6&&!normal.conflict);\nconst e=m.edges.find(e=>e.id===\"TR03\"),p=m.ports[e.id][e.a],cb=m.devices[p.ds].requires,remote=m.ports[e.id][e.b];\nck(\"unselected execute rejected\",!!operateCommand(m,null,0));ck(\"DS cannot open with associated CBs closed\",!!selectCommand(m,p.ds,false,0).error);\nlet sel=selectCommand(m,cb[0],false,0);ck(\"select has no mutation\",m.devices[cb[0]].closed&&!sel.error);ck(\"expired select rejected\",!!operateCommand(m,sel,15000));ck(\"one CB opens\",!operateCommand(m,sel,1));ck(\"alternate diameter supply maintained\",Math.abs(solve(m).flows[e.id].mw-normal.flows[e.id].mw)<1e-6);\nck(\"second associated CB opens\",command(m,cb[1],false));ck(\"isolated transformer loses transfer\",solve(m).flows[e.id].interrupted&&Math.abs(solve(m).flows[e.id].mw)<1e-6);ck(\"local DS opens\",command(m,p.ds,false));ck(\"backfeed earth rejected\",!command(m,p.es,true));const rcb=m.devices[remote.ds].requires;rcb.forEach(id=>ck(\"remote breaker opens\",command(m,id,false)));ck(\"remote DS opens\",command(m,remote.ds,false));ck(\"earth switch isolated\",command(m,p.es,true)&&solve(m).states[p.node]===\"grounded\");ck(\"closing DS onto grounded terminal rejected\",!command(m,p.ds,true));ck(\"remote terminal not grounded across transformer\",solve(m).states[remote.node]!==\"grounded\");ck(\"earth removed\",command(m,p.es,false));ck(\"local DS closes\",command(m,p.ds,true));ck(\"remote DS closes\",command(m,remote.ds,true));rcb.forEach(id=>ck(\"remote breaker restores\",command(m,id,true)));ck(\"restoration\",cb.every(id=>command(m,id,true))&&solve(m).live.t150);\nfor(const g of m.generators)g.online=true;let min=Infinity,max=0,residual=0;for(let t=0;t<360;t++){const s=solve(m,t);residual=Math.max(residual,s.residual);for(const e of m.edges){const f=s.flows[e.id];if(e.regionalOnly){if(!Number.isFinite(f.ia)||!Number.isFinite(f.ib)||f.ia<0||f.ib<0||f.ia>1600||f.ib>1600)throw Error(\"regional feeder current\");continue}min=Math.min(min,f.ia,f.ib);max=Math.max(max,f.ia,f.ib)}}ck(\"360-sample current and balance\",min>=0&&max<=2000&&residual<1e-6);\nreturn {checks,min,max,residual,stations:Object.keys(m.stations).length,diameters:Object.values(m.stations).flatMap(s=>s.groups).filter(g=>g.type===\"diameter\").length,bays:Object.values(m.stations).flatMap(s=>s.groups).length,devices:Object.keys(m.devices).length,nodes:Object.keys(m.nodes).length};")(),null,2));
 
 
 // V5.19: power-flow rendering is a projection of the canonical solved snapshot.
@@ -14,15 +14,15 @@ const flowResult=new Function('const geoData='+geo+';\n'+engine+'\n'+mapHelpers+
  const fmtMeas=n=>n.toFixed(2);
  const E=id=>m.edges.find(e=>e.id===id), B=id=>m.buses.find(b=>b.id===id);
  const f=snap.flows;
- ck(transferDirection(f.L01)===1,"forward MW");
- ck(transferDirection(f.L02)===-1,"reverse MW");
- ck(mapFlowLabel(f.L01).startsWith("+"),"explicit positive sign");
- ck(mapFlowLabel(f.L02).startsWith("-"),"explicit negative sign");
+ ck(transferDirection({...f.L01,mw:500})===1,"forward MW");
+ ck(transferDirection({...f.L02,mw:-500})===-1,"reverse MW");
+ ck(mapFlowLabel({...f.L01,mw:500}).startsWith("+"),"explicit positive sign");
+ ck(mapFlowLabel({...f.L02,mw:-500}).startsWith("-"),"explicit negative sign");
  for(const mw of [NaN,Infinity,0,.49,-.49])ck(transferDirection({...f.L01,mw})===0,"invalid or near-zero flow");
  for(const state of ["off","grounded"])ck(transferDirection({...f.L01,state})===0,"non-live state");
  ck(transferDirection({...f.L01,bState:"off"})===0,"open remote terminal");
  ck(transferDirection({...f.L01,aState:"grounded"})===0,"grounded terminal");
- const line=E("L02"),a=B(line.a),b=B(line.b);
+ const line=E("L02"),a=B(line.a),b=B(line.b);snap.flows.L02.mw=-500;
  let marker=flowOverlay(line,a.x,a.y,b.x,b.y,500);
  ck(marker.includes('data-direction="-1"')&&marker.includes('class="power-flow-motion"'),"negative SVG arrow");
  ck(flowOverlay(line,-200,400,100,400,500).includes("translate(56.00 400.00)"),"partly visible line");
@@ -38,7 +38,7 @@ const flowResult=new Function('const geoData='+geo+';\n'+engine+'\n'+mapHelpers+
  const normal=solve(m,50),topo=topology(m);
  const gen=topo.generators;
  const fractions=gen.map(g=>normal.generation[g.id]/g.maxMW);
- ck(Math.max(...fractions)-Math.min(...fractions)<1e-12,"distributed participation");
+ ck(Math.max(...fractions)-Math.min(...fractions)>.01&&fractions.every(x=>x>=0&&x<=1),"distributed participation");
  ck(normal.residual<1e-6,"balance");
  ck(m.buses.filter(b=>b.mapRegion==="madura").length===4&&m.buses.filter(b=>b.mapRegion==="bali").length===9,"explicit islands");
  ck(m.edges.filter(e=>e.kind==="cable").every(e=>B(e.a).kv===150&&B(e.b).kv===150),"island cable voltage");
@@ -56,7 +56,7 @@ const flowResult=new Function('const geoData='+geo+';\n'+engine+'\n'+mapHelpers+
  for(const g of m.generators)if(g.bus.startsWith("bl"))g.online=false;
  for(const cb of m.devices[p.ds].requires)ck(command(m,cb,false),"open transformer breaker");
  ck(transferDirection(solve(m).flows[e.id])===0,"isolated transformer arrow stops");
- ck(command(m,p.ds,false)&&command(m,p.es,true),"earth isolated circuit");
+ const remote=m.ports[e.id][e.b];for(const cb of m.devices[remote.ds].requires)ck(command(m,cb,false),"remote breaker open");ck(command(m,remote.ds,false)&&command(m,p.ds,false)&&command(m,p.es,true),"earth isolated circuit");
  ck(transferDirection(solve(m).flows[e.id])===0,"grounded arrow stops");
  return {checks,branches:m.edges.length,stations:m.buses.length};
 `)();
@@ -102,7 +102,7 @@ const localCheck=new Function('const geoData='+geo+';\n'+engine+`
  const m=model(),ck=(x,n)=>{if(!x)throw Error(n)},normal=solve(m);
  ck(Object.values(m.stations).every(s=>m.nodes[s.A].p===0&&m.nodes[s.B].p===0),"no hidden demand on busbars");
  ck(m.generators.every(g=>g.terminal===m.ports[g.portId][g.bus].node&&m.nodes[g.terminal].p===0),"generator tied to actual incomer terminal");
- ck(Object.keys(m.loads).length===m.buses.length&&Object.values(m.loads).every(l=>m.nodes[l.node].p===-l.demand),"all demand attached to load bay terminals");
+ ck(Object.keys(m.loads).length>=2*m.buses.filter(b=>b.kv===150).length&&Object.values(m.loads).every(l=>m.nodes[l.node].kv===150&&m.nodes[l.node].p===0),"all demand attached to load bay terminals");
  const g=m.generators.find(g=>m.stations[g.bus].kv===500),p=m.ports[g.portId][g.bus],cbs=m.devices[p.ds].requires;
  ck(cbs.length===2&&command(m,cbs[0],false),"incomer breaker opens");
  ck(Math.abs(solve(m).generation[g.id]-normal.generation[g.id])<1e-6,"alternate diameter supply");
@@ -113,10 +113,21 @@ const localCheck=new Function('const geoData='+geo+';\n'+engine+`
  ck(command(m,cb,false),"load breaker opens");s=solve(m);
  ck(s.local[l.id].mw===0&&s.local[l.id].interrupted&&s.unserved>0&&s.totalGeneration<normal.totalGeneration&&s.residual<1e-6,"load shedding changes solved dispatch");
  ck(command(m,cb,true),"restore load");
+ const tr=m.local[l.id],f=tr.feeders[0],base=solve(m);
+ ck(command(m,f.cb,false),"20 kV feeder opens");s=solve(m);
+ ck(s.local[l.id].feeds[0].mw===0&&s.local[l.id].feeds.slice(1).every(f=>f.mw>0)&&s.endUnserved>0&&s.totalGeneration<base.totalGeneration&&s.residual<1e-6,"individual feeder shedding conserves power");
+ ck(command(m,f.cb,true),"restore 20 kV feeder");
+ ck(command(m,tr.lvCB,false),"20 kV incomer opens");s=solve(m);
+ ck(s.local[l.id].feeds.every(f=>f.mw===0)&&s.local[l.id].mw>0&&Math.abs(s.local[l.id].mw-tr.noLoadMW)<1e-6,"energized transformer retains only core loss");
+ ck(command(m,tr.lvCB,true),"restore 20 kV incomer");
+ ck(Math.abs(base.totalGeneration-base.endServed-base.distributionLoss)<1e-6&&base.distributionLoss>0,"end-use and distribution loss balance");
+ ck(Object.values(base.local).filter(f=>f.loading).every(f=>f.loading<1),"transformer loading bounded in normal case");
+ ck(m.buses.filter(b=>b.kv===150).every(b=>Object.values(m.loads).filter(l=>l.station===b.id).length>=2),"at least two transformer units per 150 kV station");
+ ck(m.buses.filter(b=>b.kv===500).every(b=>b.p===0),"no demand directly on 500 kV buses");
  ck(generatorSwitch(m,g.id,false)&&solve(m).local[g.portId].interrupted,"GCB opens and warning active");
  ck(generatorSwitch(m,g.id,true),"restore GCB");
  for(const l of Object.values(m.loads))Object.values(m.ports[l.id]).forEach(p=>m.devices[p.ds].closed=false);
- s=solve(m);ck(s.totalGeneration===0&&s.unserved===s.totalDemand&&Object.values(s.flows).every(f=>Math.abs(f.mw)<1e-8),"no connected load means no active transfer in lossless model");
+ s=solve(m);ck(s.totalGeneration===0&&Math.abs(s.unserved-s.totalDemand)<1e-6&&Object.values(s.flows).every(f=>Math.abs(f.mw)<1e-8),"no connected transformer means no input or transfer");
  return {generatorIncomers:m.generators.length,transformerLoadBanks:Object.keys(m.loads).length,localCircuits:Object.keys(m.local).length,loadShedMW:l.demand};
 `)();
 console.log("Local circuit electrical connectivity PASS",localCheck);

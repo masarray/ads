@@ -7,13 +7,22 @@ function model(){
  function chain(s,g,name,a,b){const n1=node(s,g.id+"/"+name+"/1"),n2=node(s,g.id+"/"+name+"/2");const d1=dev(s,g,"DS-"+name+"A","DS",a,n1),cb=dev(s,g,"CB-"+name,"CB",n1,n2),d2=dev(s,g,"DS-"+name+"B","DS",n2,b);req(d1,[cb]);req(d2,[cb]);return {a,b,n1,n2,d1,cb,d2}}
  function port(s,g,e,tap,slot,requires){if(!e)return null;const n=node(s,g.id+"/terminal"+slot),ds=dev(s,g,"DS-L"+slot,"DS",tap,n),es=dev(s,g,"ES-L"+slot,"ES",n,null,false);req(ds,requires);req(es,[ds]);const p={edge:e.id,station:s.id,group:g.id,slot,node:n,tap,ds,es,remote:e.a===s.id?e.b:e.a};(m.ports[e.id]??={})[s.id]=p;return p}
  for(const s of m.buses){const A=node(s,"BUS-A",0,false),B=node(s,"BUS-B"),st=m.stations[s.id]={id:s.id,kv:s.kv,A,B,groups:[]};const edges=m.edges.filter(e=>e.a===s.id||e.b===s.id).sort((a,b)=>Number(a.extension||0)-Number(b.extension||0)||Number(a.id.startsWith("TR"))-Number(b.id.startsWith("TR"))||a.id.localeCompare(b.id));
-  if(s.kv===500){const base=edges.filter(e=>!e.extension),extra=edges.filter(e=>e.extension===true),added=edges.filter(e=>e.extension===2),pairs=[];for(const list of [base,extra,added])for(let i=0;i<list.length;i+=2)pairs.push(list.slice(i,i+2));for(let i=0;i<pairs.length;i++){const pair=pairs[i],g={id:"B"+String(i+1).padStart(2,"0"),type:"diameter",devices:[],ports:[]};st.groups.push(g);const t1=node(s,g.id+"/T1"),t2=node(s,g.id+"/T2");g.chain=[chain(s,g,"01",A,t1),chain(s,g,"02",t1,t2),chain(s,g,"03",t2,B)];const spareTop=!pair[1]&&pair[0].id.startsWith("TR");g.ports=[port(s,g,spareTop?null:pair[0],t1,1,[g.chain[0].cb,g.chain[1].cb]),port(s,g,spareTop?pair[0]:pair[1],t2,2,[g.chain[1].cb,g.chain[2].cb])];}}
+  if(s.kv===500){const base=edges.filter(e=>!e.extension),extra=edges.filter(e=>e.extension===true),added=edges.filter(e=>e.extension===2),regional=edges.filter(e=>e.extension===3),pairs=[];for(const list of [base,extra,added,regional])for(let i=0;i<list.length;i+=2)pairs.push(list.slice(i,i+2));for(let i=0;i<pairs.length;i++){const pair=pairs[i],g={id:"B"+String(i+1).padStart(2,"0"),type:"diameter",devices:[],ports:[]};st.groups.push(g);const t1=node(s,g.id+"/T1"),t2=node(s,g.id+"/T2");g.chain=[chain(s,g,"01",A,t1),chain(s,g,"02",t1,t2),chain(s,g,"03",t2,B)];const spareTop=!pair[1]&&pair[0].id.startsWith("TR");g.ports=[port(s,g,spareTop?null:pair[0],t1,1,[g.chain[0].cb,g.chain[1].cb]),port(s,g,spareTop?pair[0]:pair[1],t2,2,[g.chain[1].cb,g.chain[2].cb])];}}
   else{for(let i=0;i<edges.length;i++){const g={id:"B"+String(i+1).padStart(2,"0"),type:"feeder",devices:[],ports:[]};st.groups.push(g);const j=node(s,g.id+"/selector"),t=node(s,g.id+"/tap"),da=dev(s,g,"DS-A","DS",A,j),db=dev(s,g,"DS-B","DS",B,j,false),cb=dev(s,g,"CB-01","CB",j,t);req(da,[cb]);req(db,[cb]);g.selector={da,db,cb,j,t};g.ports=[port(s,g,edges[i],t,1,[cb])];}
    const g={id:"C01",type:"coupler",devices:[],ports:[]};st.groups.push(g);g.chain=[chain(s,g,"01",A,B)];}
   // Append dedicated local circuits without renumbering existing equipment.
   const local=m.generators.filter(g=>g.bus===s.id).map(g=>({id:"GEN-"+g.id,a:s.id,b:s.id,kind:"generator",generator:g.id,name:g.kind+" "+g.name}));
-  if(s.p<0)local.push({id:"LOAD-"+s.id,a:s.id,b:s.id,kind:"load",name:s.kv===500?"500/150/20 kV load bank":"150/20 kV load bank",demand:-s.p});
-  const attach=(c,p)=>{if(!c)return;m.local[c.id]=c;p.local=c.kind;if(c.kind==="generator"){const g=m.generators.find(g=>g.id===c.generator);g.portId=c.id;g.terminal=p.node}else{m.nodes[p.node].p=-c.demand;m.loads[s.id]={id:c.id,node:p.node,demand:c.demand}}};
+  if(s.p<0){
+   const count=Math.max(2,Math.ceil(-s.p/43)); // 60 MVA, PF ~0.95, operational headroom
+   for(let i=0;i<count;i++){const demand=-s.p/count;local.push({id:"LOAD-"+s.id+(i?("-"+(i+1)):""),a:s.id,b:s.id,kind:"load",name:"TR "+(i+1)+" · 150/20 kV",demand,ratingMVA:60,zPU:.125,rPU:.22/60,noLoadMW:.038,fullLoadMW:.22,feeders:[.32,.28,.23,.17].map((weight,j)=>({id:j+1,weight,pf:[.95,.96,.92,.97][j],kind:["Residential","Commercial","Industrial","Mixed"][j],rOhm:[.16,.13,.10,.20][j],xOhm:[.18,.16,.12,.20][j]}))})}
+  }
+  const attach=(c,p)=>{if(!c)return;m.local[c.id]=c;p.local=c.kind;if(c.kind==="generator"){const g=m.generators.find(g=>g.id===c.generator);g.portId=c.id;g.terminal=p.node}else{const group=m.stations[s.id].groups.find(g=>g.id===p.group);
+   const lv=node({...s,kv:20},group.id+"/LV"),lvBus=node({...s,kv:20},group.id+"/LV-BUS");
+   m.nodes[lv].localLV=true;m.nodes[lvBus].localLV=true;
+   const lvCB=dev(s,group,"CB-LV","CB",lv,lvBus);m.devices[lvCB].localLV=true;
+   for(const f of c.feeders){const fn=node({...s,kv:20},group.id+"/F"+f.id);m.nodes[fn].localLV=true;f.node=fn;f.cb=dev(s,group,"CB-F"+f.id,"CB",lvBus,fn);m.devices[f.cb].localLV=true}
+   c.lv=lv;c.lvBus=lvBus;c.lvCB=lvCB;
+   m.loads[c.id]={id:c.id,node:p.node,station:s.id,demand:c.demand};}};
   if(s.kv===500)for(let i=0;i<local.length;i+=2){const pair=local.slice(i,i+2);if(pair.length===1&&pair[0].kind==="load")pair.unshift(null);const g={id:"G"+String(i/2+1).padStart(2,"0"),type:"diameter",devices:[],ports:[]};st.groups.push(g);
    const t1=node(s,g.id+"/T1"),t2=node(s,g.id+"/T2");g.chain=[chain(s,g,"01",A,t1),chain(s,g,"02",t1,t2),chain(s,g,"03",t2,B)];
    g.ports=[port(s,g,pair[0],t1,1,[g.chain[0].cb,g.chain[1].cb]),port(s,g,pair[1],t2,2,[g.chain[1].cb,g.chain[2].cb])];pair.forEach((c,j)=>attach(c,g.ports[j]));
@@ -23,15 +32,29 @@ function model(){
  }
  return m;
 }
-function topology(m){
+function topology(m,t=0){
  const parent=Object.fromEntries(Object.keys(m.nodes).map(id=>[id,id]));
  const root=id=>{while(parent[id]!==id){parent[id]=parent[parent[id]];id=parent[id]}return id};
- for(const d of Object.values(m.devices))if(d.type!=="ES"&&d.closed){const a=root(d.a),b=root(d.b);if(a!==b)parent[b]=a}
+ for(const d of Object.values(m.devices))if(!d.localLV&&d.type!=="ES"&&d.closed){const a=root(d.a),b=root(d.b);if(a!==b)parent[b]=a}
  const roots=Object.fromEntries(Object.keys(parent).map(id=>[id,root(id)])),buses=new Map();
- for(const n of Object.values(m.nodes)){const id=roots[n.id];let b=buses.get(id);if(!b){b={id,kv:n.kv,x:n.x,p:0,source:false};buses.set(id,b)}b.p+=n.p;b.source||=n.source;}
+ for(const n of Object.values(m.nodes)){if(n.localLV)continue;const id=roots[n.id];let b=buses.get(id);if(!b){b={id,kv:n.kv,x:n.x,p:0,source:false};buses.set(id,b)}b.p+=n.p;b.source||=n.source;}
  const edges=m.edges.map(e=>({...e,a:roots[m.ports[e.id][e.a].node],b:roots[m.ports[e.id][e.b].node],aClosed:true,bClosed:true,aDS:true,bDS:true,ground:false}));
  const generators=m.generators.map(g=>({...g,bus:roots[g.terminal]}));
- return {roots,buses:[...buses.values()],edges,generators};
+ const loads={};
+ for(const l of Object.values(m.loads)){
+  const c=m.local[l.id],root=roots[l.node],n=m.nodes[l.node];
+  const profile=1+.025*Math.sin(t/18+n.x/300);
+  const feeds=c.feeders.map(f=>({...f,demand:l.demand*f.weight*profile,closed:m.devices[c.lvCB].closed&&m.devices[f.cb].closed}));
+  const endDemand=feeds.reduce((sum,f)=>sum+f.demand,0),P=feeds.reduce((sum,f)=>sum+(f.closed?f.demand:0),0),Q=feeds.reduce((sum,f)=>sum+(f.closed?f.demand*Math.tan(Math.acos(f.pf)):0),0);
+  const feederLoss=feeds.reduce((sum,f)=>sum+(f.closed?((f.demand/f.pf)**2/400)*f.rOhm:0),0);
+  const loadMVA=Math.hypot(P+feederLoss,Q),cu=c.fullLoadMW*(loadMVA/c.ratingMVA)**2,core=c.noLoadMW;
+  // Exact radial reduction for active input balance; downstream voltage/loss estimates are bounded.
+  const loss=core+cu+feederLoss;const input=P+loss;
+  loads[c.id]={root,feeds,endDemand,P,Q,loadMVA,loss,input,feederLoss,transformerLoss:core+cu};
+  const b=buses.get(root);b.fixedDemand=(b.fixedDemand||0)+input;// Lumped local reactive compensation (target 0.99 PF at 150 kV); actual LV feeder Q retained.
+  b.qDemand=(b.qDemand||0)+Math.min(Q,P*Math.tan(Math.acos(.99)));
+ }
+ return {roots,buses:[...buses.values()],edges,generators,loads};
 }
 // Governor setpoints are steady-state active-power references, not a dynamic turbine model.
 // Unassigned units balance remaining demand; all injections stay within unit capacity.
@@ -39,7 +62,11 @@ function governorDispatch(units,supply){
  const out={},manual=units.filter(g=>Number.isFinite(g.governorMW)),auto=units.filter(g=>!Number.isFinite(g.governorMW));
  let assigned=0;for(const g of manual){out[g.id]=Math.max(0,Math.min(g.maxMW,g.governorMW));assigned+=out[g.id]}
  const autoCap=auto.reduce((a,g)=>a+g.maxMW,0),autoSupply=Math.min(autoCap,Math.max(0,supply-assigned));
- for(const g of auto)out[g.id]=autoCap?autoSupply*g.maxMW/autoCap:0;
+ let remaining=autoSupply, eligible=auto.slice();for(const g of auto)out[g.id]=0;
+ while(eligible.length&&remaining>1e-9){const w=eligible.reduce((a,g)=>a+g.maxMW*(g.dispatchWeight||1),0),over=eligible.filter(g=>remaining*g.maxMW*(g.dispatchWeight||1)/w>=g.maxMW);
+  if(!over.length){for(const g of eligible)out[g.id]=remaining*g.maxMW*(g.dispatchWeight||1)/w;break}
+  for(const g of over){out[g.id]=g.maxMW;remaining-=g.maxMW}eligible=eligible.filter(g=>!over.includes(g))
+ }
  const delta=supply-Object.values(out).reduce((a,v)=>a+v,0);
  if(Math.abs(delta)>1e-9){const room=units.reduce((a,g)=>a+(delta>0?g.maxMW-out[g.id]:out[g.id]),0);if(room>0)for(const g of units){const share=delta>0?g.maxMW-out[g.id]:out[g.id];out[g.id]=Math.max(0,Math.min(g.maxMW,out[g.id]+delta*share/room))}}
  return out;
@@ -58,7 +85,7 @@ function solveReduced(m,t=0){
  for(const b of m.buses){if(seen.has(b.id))continue;let q=[b.id];seen.add(b.id);for(let i=0;i<q.length;i++)for(const n of adj.get(q[i]))if(!seen.has(n)){seen.add(n);q.push(n)}
  const members=new Set(q),units=generators.filter(g=>g.online&&g.maxMW>0&&members.has(g.bus)),capacity=units.reduce((a,g)=>a+g.maxMW,0),slack=units[0]?.bus,energized=capacity>0;
  let demand=0;
- for(const id of q){const v=bus.get(id);const d=Math.max(0,-v.p)*(1+.025*Math.sin(t/18+v.x/300));demandByBus[id]=d;demand+=d;live[id]=energized;theta[id]=0;inj[id]=0;}
+ for(const id of q){const v=bus.get(id);const d=Math.max(0,-v.p)*(1+.025*Math.sin(t/18+v.x/300))+(v.fixedDemand||0);demandByBus[id]=d;demand+=d;live[id]=energized;theta[id]=0;inj[id]=0;}
  const supply=Math.min(capacity,demand),served=demand>0?supply/demand:0;
  for(const id of q){servedByBus[id]=demandByBus[id]*served;inj[id]=-servedByBus[id]}
  if(energized){
@@ -67,9 +94,9 @@ function solveReduced(m,t=0){
  inj[slack]-=q.reduce((a,id)=>a+inj[id],0);
  const ids=q.filter(id=>id!==slack), idx=new Map(ids.map((id,i)=>[id,i])),n=ids.length;
  const a=ids.map((id,i)=>Array.from({length:n+1},(_,j)=>j===n?inj[id]/1000:0));
- for(const e of active){if(!q.includes(e.a)||!q.includes(e.b))continue;const i=idx.get(e.a),j=idx.get(e.b),y=1/e.x;if(i!==undefined){a[i][i]+=y;if(j!==undefined)a[i][j]-=y}if(j!==undefined){a[j][j]+=y;if(i!==undefined)a[j][i]-=y}}
- for(let i=0;i<n;i++){let k=i;for(let j=i+1;j<n;j++)if(Math.abs(a[j][i])>Math.abs(a[k][i]))k=j;[a[i],a[k]]=[a[k],a[i]];const p=a[i][i];if(Math.abs(p)<1e-10)throw Error("Singular island");for(let j=i;j<=n;j++)a[i][j]/=p;for(let r=0;r<n;r++)if(r!==i){const f=a[r][i];for(let j=i;j<=n;j++)a[r][j]-=f*a[i][j]}}
- ids.forEach((id,i)=>theta[id]=a[i][n]);}
+ for(const e of active){if(!members.has(e.a)||!members.has(e.b))continue;const i=idx.get(e.a),j=idx.get(e.b),y=1/e.x;if(i!==undefined){a[i][i]+=y;if(j!==undefined)a[i][j]-=y}if(j!==undefined){a[j][j]+=y;if(i!==undefined)a[j][i]-=y}}
+ for(let i=0;i<n;i++){let k=i;for(let j=i+1;j<n;j++)if(Math.abs(a[j][i])>Math.abs(a[k][i]))k=j;[a[i],a[k]]=[a[k],a[i]];const p=a[i][i];if(Math.abs(p)<1e-10)throw Error("Singular island");for(let r=i+1;r<n;r++){const f=a[r][i]/p;if(!f)continue;a[r][i]=0;for(let j=i+1;j<=n;j++)a[r][j]-=f*a[i][j]}}
+ for(let i=n-1;i>=0;i--){let v=a[i][n];for(let j=i+1;j<n;j++)v-=a[i][j]*theta[ids[j]];theta[ids[i]]=v/a[i][i]}}
  islands.push({ids:q,energized,slack,demand,generation:supply,unserved:demand-supply,reserve:capacity-supply});
  }
  for(const e of m.edges){const a=bus.get(e.a),b=bus.get(e.b),mw=e.aClosed&&e.bClosed&&e.aDS&&e.bDS&&!e.ground&&live[e.a]&&live[e.b]?(theta[e.a]-theta[e.b])/e.x*1000:0;const energized=(e.aClosed&&e.aDS&&live[e.a])||(e.bClosed&&e.bDS&&live[e.b]);const state=e.ground?"grounded":energized?"live":"off";const amps=kv=>Math.abs(mw)*1000/(Math.sqrt(3)*kv*.98);flows[e.id]={mw,state,ia:amps(a.kv),ib:amps(b.kv)};}
@@ -78,22 +105,31 @@ function solveReduced(m,t=0){
 }
 
 function solve(m,t=0){
- const topo=topology(m),res=solveReduced(topo,t),states={},groundRoots=new Set();
+ const topo=topology(m,t),res=solveReduced(topo,t),states={},groundRoots=new Set();
  const adj=new Map(topo.buses.map(b=>[b.id,[]]));
  for(let i=0;i<topo.edges.length;i++){const e=topo.edges[i],orig=m.edges[i],a=m.nodes[m.ports[e.id][orig.a].node],b=m.nodes[m.ports[e.id][orig.b].node];if(a.kv===b.kv){adj.get(e.a).push(e.b);adj.get(e.b).push(e.a)}}
  const q=[];for(const d of Object.values(m.devices))if(d.type==="ES"&&d.closed){const r=topo.roots[d.a];if(!groundRoots.has(r)){groundRoots.add(r);q.push(r)}}
  for(let i=0;i<q.length;i++)for(const r of adj.get(q[i]))if(!groundRoots.has(r)){groundRoots.add(r);q.push(r)}
  for(const [id,r] of Object.entries(topo.roots))states[id]=groundRoots.has(r)?"grounded":res.live[r]?"live":"off";
  const live={},flows={};for(const st of Object.values(m.stations))live[st.id]=states[st.A]==="live"||states[st.B]==="live";
- for(const e of m.edges){const a=states[m.ports[e.id][e.a].node],b=states[m.ports[e.id][e.b].node];flows[e.id]={...res.flows[e.id],interrupted:[e.a,e.b].some(id=>{const st=m.stations[id],r=topo.roots[m.ports[e.id][id].node];return r!==topo.roots[st.A]&&r!==topo.roots[st.B]})||a!=="live"||b!=="live",state:a==="grounded"||b==="grounded"?"grounded":a==="live"||b==="live"?"live":"off",aState:a,bState:b}}
- const regions={};for(const b of m.buses){const r=regions[b.mapRegion]??={generation:0,demand:0,served:0,available:0,unserved:0,netImport:0};const root=topo.roots[m.loads[b.id]?.node];r.demand+=res.demandByBus[root]||0;r.served+=res.servedByBus[root]||0;}
- for(const g of m.generators){const b=m.buses.find(b=>b.id===g.bus),r=regions[b.mapRegion];r.generation+=res.generation[g.id]||0;if(g.online)r.available+=g.maxMW;}
- for(const r of Object.values(regions)){r.unserved=r.demand-r.served;r.netImport=r.served-r.generation;}
- const local={};for(const c of Object.values(m.local)){const p=m.ports[c.id][c.a],st=m.stations[c.a],root=topo.roots[p.node],connected=root===topo.roots[st.A]||root===topo.roots[st.B],state=states[p.node],gen=c.kind==="generator"?m.generators.find(g=>g.id===c.generator):null,mw=gen?-(res.generation[gen.id]||0):res.servedByBus[root]||0;
-  const demand=gen?0:(res.demandByBus[root]||0),interrupted=!connected||state!=="live"||(gen?!gen.online:demand-mw>1e-6);
-  local[c.id]={mw,demand,connected,state,interrupted,aState:state,bState:state};
+ for(const e of m.edges){const a=states[m.ports[e.id][e.a].node],b=states[m.ports[e.id][e.b].node];flows[e.id]={...res.flows[e.id],overload:Math.abs(res.flows[e.id].mw)/.98>(e.ratingMVA??(e.id.startsWith("TR")?500:Math.min(m.stations[e.a].kv,m.stations[e.b].kv)===150?400:1800)),interrupted:[e.a,e.b].some(id=>{const st=m.stations[id],r=topo.roots[m.ports[e.id][id].node];return r!==topo.roots[st.A]&&r!==topo.roots[st.B]})||a!=="live"||b!=="live",state:a==="grounded"||b==="grounded"?"grounded":a==="live"||b==="live"?"live":"off",aState:a,bState:b}}
+ const regions={};for(const b of m.buses)regions[b.mapRegion]??={generation:0,demand:0,served:0,available:0,unserved:0,netImport:0,loss:0};
+ const local={};let endDemand=0,endServed=0,distributionLoss=0;
+ for(const c of Object.values(m.local)){const p=m.ports[c.id][c.a],st=m.stations[c.a],root=topo.roots[p.node],connected=root===topo.roots[st.A]||root===topo.roots[st.B],state=states[p.node],gen=c.kind==="generator"?m.generators.find(g=>g.id===c.generator):null;
+  if(gen){const mw=-(res.generation[gen.id]||0);local[c.id]={mw,demand:0,connected,state,interrupted:!connected||state!=="live"||!gen.online,aState:state,bState:state};continue}
+  const r=topo.loads[c.id],ratio=state==="live"&&res.demandByBus[root]>0?Math.min(1,res.servedByBus[root]/res.demandByBus[root]):0;
+  const served=r.P*ratio,loss=r.loss*ratio,mw=r.input*ratio,q=r.Q*ratio,apparent=Math.hypot(mw,q),loading=apparent/c.ratingMVA;
+  const lvLive=state==="live"&&m.devices[c.lvCB].closed;
+  const voltage=state==="live"?20*Math.max(.8,1-c.rPU*(served/c.ratingMVA)-Math.sqrt(c.zPU**2-c.rPU**2)*(q/c.ratingMVA)):0;
+  states[c.lv]=state;states[c.lvBus]=lvLive?"live":state==="grounded"?"off":"off";
+  const feeds=r.feeds.map(f=>{states[f.node]=lvLive&&f.closed?"live":"off";return {...f,mw:lvLive&&f.closed?f.demand*ratio:0,state:states[f.node]}});
+  local[c.id]={mw,served,loss,transformerLoss:r.transformerLoss*ratio,feederLoss:r.feederLoss*ratio,q,apparent,loading,voltage,feeds,demand:r.endDemand,connected,state,interrupted:!connected||state!=="live"||r.endDemand-served>1e-6,overload:loading>1,aState:state,bState:state};
+  const region=regions[m.buses.find(b=>b.id===c.a).mapRegion];region.demand+=r.endDemand;region.served+=served;region.loss+=loss;
+  endDemand+=r.endDemand;endServed+=served;distributionLoss+=loss;
  }
- return {...res,regions,live,flows:{...flows,...local},local,states,conflict:[...groundRoots].some(r=>res.live[r]),reducedNodes:topo.buses.length};
+ for(const g of m.generators){const b=m.buses.find(b=>b.id===g.bus),r=regions[b.mapRegion];r.generation+=res.generation[g.id]||0;if(g.online)r.available+=g.maxMW;}
+ for(const r of Object.values(regions)){r.unserved=r.demand-r.served;r.netImport=r.served+r.loss-r.generation;}
+ return {...res,regions,live,flows:{...flows,...local},local,states,endDemand,endServed,distributionLoss,endUnserved:endDemand-endServed,conflict:[...groundRoots].some(r=>res.live[r]),reducedNodes:topo.buses.length};
 }
 function checkCommand(m,id,on){
  const d=m.devices[id];if(!d||typeof on!=="boolean")return "Unknown equipment";
@@ -134,13 +170,13 @@ function acSnapshot(m,dc=solveReduced(m)){
   const edges=active.filter(e=>idx.has(e.a)&&idx.has(e.b)).map(e=>{const i=idx.get(e.a),j=idx.get(e.b),r=e.r??.08*e.x,x=e.x,z=r*r+x*x;return {e,i,j,g:r/z,b:-x/z}});
   for(const {i,j,g,b} of edges){G[i][i]+=g;G[j][j]+=g;G[i][j]-=g;G[j][i]-=g;B[i][i]+=b;B[j][j]+=b;B[i][j]-=b;B[j][i]-=b}
   const V=new Float64Array(n).fill(1), d=new Float64Array(n), P=new Float64Array(n),Q=new Float64Array(n);
-  const p=ids.map(id=>dc.inj[id]/base),q=ids.map(id=>-(dc.servedByBus[id]||0)*tq/base);
+  const p=ids.map(id=>dc.inj[id]/base),q=ids.map(id=>-(bus.get(id).qDemand??((dc.servedByBus[id]||0)*tq))/base);
   const calc=()=>{for(let i=0;i<n;i++){let a=0,b=0;for(let j=0;j<n;j++){const h=d[i]-d[j],c=Math.cos(h),s=Math.sin(h);a+=V[i]*V[j]*(G[i][j]*c+B[i][j]*s);b+=V[i]*V[j]*(G[i][j]*s-B[i][j]*c)}P[i]=a;Q[i]=b}};
   let converged=false;
-  for(let iter=0;iter<=14;iter++){
+  for(let iter=0;iter<=20;iter++){
    calc();const mismatch=[...ang.map(i=>p[i]-P[i]),...pq.map(i=>q[i]-Q[i])],err=Math.max(0,...mismatch.map(Math.abs));
    if(err<1e-9){result.maxMismatch=Math.max(result.maxMismatch,err*base);result.iterations=Math.max(result.iterations,iter);converged=true;break}
-   if(iter===14||!Number.isFinite(err))break;
+   if(iter===20||!Number.isFinite(err))break;
    const J=Array.from({length:k},()=>new Float64Array(k+1));
    for(let a=0;a<k;a++){
     const real=a<ang.length,i=real?ang[a]:pq[a-ang.length];J[a][k]=mismatch[a];
