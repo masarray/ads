@@ -40,6 +40,12 @@ try {
  await hmi.locator('#navHome').click();
  assert.equal(await hmi.locator('[data-generator]').count(),15);
  assert(await hmi.locator('[data-grid-summary="gen"]').textContent());
+ const zoomAtCenter=async()=>{const b=await hmi.locator('#canvas').boundingBox();await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.wheel(0,-180);await page.waitForTimeout(400)};
+ await zoomAtCenter();assert(await frame.evaluate(()=>page==="java"&&view[2]<1920&&view[2]>1000),"island wheel stays geographic");
+ await hmi.locator('#fit').click();
+ await frame.evaluate(()=>openRegion('east',true));await zoomAtCenter();assert(await frame.evaluate(()=>page==="region"&&view[2]<1920&&view[2]>1000),"regional wheel stays geographic");
+ await hmi.locator('#navHome').click();
+
  const g=hmi.locator('[data-generator="sur"]');await g.click();
  assert.match(await hmi.locator('#generatorTitle').innerText(),/Suralaya/);
  assert.match(await hmi.locator('#generatorSld').textContent(),/GSU/);
