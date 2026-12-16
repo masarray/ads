@@ -6,14 +6,16 @@ console.log(JSON.stringify(new Function('const geoData='+geo+';\n'+engine+"const
 
 
 // V5.19: power-flow rendering is a projection of the canonical solved snapshot.
-const mapHelpers=src.slice(src.indexOf('function mapFlowLabel('),src.indexOf('function geography('));
-const updateCanvas=src.slice(src.indexOf('function renderCanvas('),src.indexOf('function mapFlowLabel('));
+const mapHelpers=src.slice(src.indexOf('function alertMark('),src.indexOf('function geography('));
+const updateCanvas=src.slice(src.indexOf('function renderCanvas('),src.indexOf('function alertMark('));
 const flowResult=new Function('const geoData='+geo+';\n'+engine+'\n'+mapHelpers+'\n'+updateCanvas+`
  const m=model();let snap=solve(m),checks=0;
  function ck(x,name){if(!x)throw Error(name);checks++}
  const fmtMeas=n=>n.toFixed(2);
  const E=id=>m.edges.find(e=>e.id===id), B=id=>m.buses.find(b=>b.id===id);
  const f=snap.flows;
+ ck(m.edges.every(e=>!flowWarning(f[e.id])),"normal grid has no false warnings");
+ const z=Object.values(f).filter(v=>Math.abs(v.mw)<.005);ck(z.length>0&&z.every(v=>!flowWarning(v)),"healthy zero tie lines");
  ck(transferDirection({...f.L01,mw:500})===1,"forward MW");
  ck(transferDirection({...f.L02,mw:-500})===-1,"reverse MW");
  ck(mapFlowLabel({...f.L01,mw:500}).startsWith("+"),"explicit positive sign");
@@ -29,11 +31,11 @@ const flowResult=new Function('const geoData='+geo+';\n'+engine+'\n'+mapHelpers+
  ck(flowOverlay(line,-200,10,-100,10,500)==="","offscreen line");
  ck(flowOverlay(line,20,100,44,100,500).includes('data-short="true"'),"short line remains static");
  // Existing SVG is retained as flow reverses or crosses the deadband.
- let page="java",regionId="jakarta",profile="500",sldRenderKey="",hoverRegion="",mapRenderKey=[page,regionId,profile,...m.edges.map(e=>{const f=snap.flows[e.id];return f.state+":"+f.aState+":"+f.bState+":"+flowWarning(f)}),...m.buses.map(b=>snap.live[b.id]?1:0),...m.generators.map(g=>g.online+":"+snap.local[g.portId].interrupted)].join("|");
+ let page="java",regionId="jakarta",profile="500",sldRenderKey="",hoverRegion="",mapRenderKey=[page,regionId,profile,...m.edges.map(e=>{const f=snap.flows[e.id];return f.state+":"+f.aState+":"+f.bState+":"+flowWarning(f)+":"+(f.issue?.device||f.issue?.kind||"")}),...m.buses.map(b=>snap.live[b.id]?1:0),...m.generators.map(g=>g.online+":"+snap.local[g.portId].interrupted)].join("|");
  const node={dataset:{powerFlow:"L02",direction:"-1",speed:flowSpeed(f.L02)}}, label={dataset:{flowEdge:"L02"},textContent:mapFlowLabel(f.L02)};
  const canvas={querySelectorAll:q=>q==="[data-power-flow]"?[node]:q==="[data-flow-edge]"?[label]:[],set innerHTML(v){throw Error("map rebuilt on MW update")}};
  snap.flows.L02.mw=700;renderCanvas();ck(node.dataset.direction==="1"&&node.dataset.speed==="fast"&&label.textContent==="+700.00 MW","in-place flow reversal");
- snap.flows.L02.mw=0;ck(transferDirection(snap.flows.L02)===0&&mapFlowLabel(snap.flows.L02)==="0.00 MW"&&flowWarning(snap.flows.L02),"stop and warn at zero");
+ snap.flows.L02.mw=0;ck(transferDirection(snap.flows.L02)===0&&mapFlowLabel(snap.flows.L02)==="0.00 MW"&&!flowWarning(snap.flows.L02),"healthy zero is not an alarm");
  // Distributed balancing: every source participates, each island is balanced.
  const normal=solve(m,50),topo=topology(m);
  const gen=topo.generators;

@@ -112,18 +112,32 @@ function solve(m,t=0){
  for(let i=0;i<q.length;i++)for(const r of adj.get(q[i]))if(!groundRoots.has(r)){groundRoots.add(r);q.push(r)}
  for(const [id,r] of Object.entries(topo.roots))states[id]=groundRoots.has(r)?"grounded":res.live[r]?"live":"off";
  const live={},flows={};for(const st of Object.values(m.stations))live[st.id]=states[st.A]==="live"||states[st.B]==="live";
- for(const e of m.edges){const a=states[m.ports[e.id][e.a].node],b=states[m.ports[e.id][e.b].node];flows[e.id]={...res.flows[e.id],overload:Math.abs(res.flows[e.id].mw)/.98>(e.ratingMVA??(e.id.startsWith("TR")?500:Math.min(m.stations[e.a].kv,m.stations[e.b].kv)===150?400:1800)),interrupted:[e.a,e.b].some(id=>{const st=m.stations[id],r=topo.roots[m.ports[e.id][id].node];return r!==topo.roots[st.A]&&r!==topo.roots[st.B]})||a!=="live"||b!=="live",state:a==="grounded"||b==="grounded"?"grounded":a==="live"||b==="live"?"live":"off",aState:a,bState:b}}
+ // A disconnected busbar does not necessarily interrupt a diameter: two line terminals
+ // can still be tied through its middle CB. Count actual station ports on each root.
+ const portCount=new Map();for(const entries of Object.values(m.ports))for(const p of Object.values(entries)){const root=topo.roots[p.node],k=p.station+"/"+root;portCount.set(k,(portCount.get(k)||0)+1)}
+ function terminal(p){const st=m.stations[p.station],root=topo.roots[p.node],state=states[p.node],bus=root===topo.roots[st.A]||root===topo.roots[st.B],connected=bus||(portCount.get(p.station+"/"+root)||0)>1;
+  const opens=[p.ds,...m.devices[p.ds].requires].filter(id=>!m.devices[id].closed);
+  const device=state==="grounded"&&m.devices[p.es].closed?p.es:!connected?(opens[0]||null):null;
+  return {station:p.station,group:p.group,connected,bus,state,device,opens}
+ }
+ function terminalIssue(t){if(t.state==="grounded")return {...t,kind:"grounded",reason:"GROUNDED TERMINAL"};if(!t.connected)return {...t,kind:"open",reason:t.device?"OPEN / ISOLATED TERMINAL":"ISOLATED TERMINAL"};if(t.state!=="live")return {...t,kind:"off",reason:"TERMINAL DE-ENERGIZED"};return null}
+ for(const e of m.edges){const a=terminal(m.ports[e.id][e.a]),b=terminal(m.ports[e.id][e.b]),rf=res.flows[e.id],rating=e.ratingMVA??(e.id.startsWith("TR")?500:Math.min(m.stations[e.a].kv,m.stations[e.b].kv)===150?400:1800),overload=Math.abs(rf.mw)/.98>rating;
+  const issues=[terminalIssue(a),terminalIssue(b)].filter(Boolean),interrupted=issues.length>0;
+  const issue=issues.find(i=>i.device)||issues[0]||(overload?{...a,kind:"overload",reason:"MODELED THERMAL RATING EXCEEDED",device:null}:null);
+  flows[e.id]={...rf,rating,overload,interrupted,issue,issues,terminals:[a,b],state:a.state==="grounded"||b.state==="grounded"?"grounded":a.state==="live"||b.state==="live"?"live":"off",aState:a.state,bState:b.state}
+ }
  const regions={};for(const b of m.buses)regions[b.mapRegion]??={generation:0,demand:0,served:0,available:0,unserved:0,netImport:0,loss:0};
  const local={};let endDemand=0,endServed=0,distributionLoss=0;
- for(const c of Object.values(m.local)){const p=m.ports[c.id][c.a],st=m.stations[c.a],root=topo.roots[p.node],connected=root===topo.roots[st.A]||root===topo.roots[st.B],state=states[p.node],gen=c.kind==="generator"?m.generators.find(g=>g.id===c.generator):null;
-  if(gen){const mw=-(res.generation[gen.id]||0);local[c.id]={mw,demand:0,connected,state,interrupted:!connected||state!=="live"||!gen.online,aState:state,bState:state};continue}
+ for(const c of Object.values(m.local)){const p=m.ports[c.id][c.a],t=terminal(p),root=topo.roots[p.node],connected=t.connected,state=t.state,gen=c.kind==="generator"?m.generators.find(g=>g.id===c.generator):null;
+  if(gen){const mw=-(res.generation[gen.id]||0),issue=!gen.online?{...t,kind:"generator",reason:"GENERATOR GCB OPEN",generator:gen.id,device:null}:terminalIssue(t);local[c.id]={mw,demand:0,connected,state,issue,interrupted:!!issue,aState:state,bState:state};continue}
   const r=topo.loads[c.id],ratio=state==="live"&&res.demandByBus[root]>0?Math.min(1,res.servedByBus[root]/res.demandByBus[root]):0;
   const served=r.P*ratio,loss=r.loss*ratio,mw=r.input*ratio,q=r.Q*ratio,apparent=Math.hypot(mw,q),loading=apparent/c.ratingMVA;
   const lvLive=state==="live"&&m.devices[c.lvCB].closed;
   const voltage=state==="live"?20*Math.max(.8,1-c.rPU*(served/c.ratingMVA)-Math.sqrt(c.zPU**2-c.rPU**2)*(q/c.ratingMVA)):0;
   states[c.lv]=state;states[c.lvBus]=lvLive?"live":state==="grounded"?"off":"off";
   const feeds=r.feeds.map(f=>{states[f.node]=lvLive&&f.closed?"live":"off";return {...f,mw:lvLive&&f.closed?f.demand*ratio:0,state:states[f.node]}});
-  local[c.id]={mw,served,loss,transformerLoss:r.transformerLoss*ratio,feederLoss:r.feederLoss*ratio,q,apparent,loading,voltage,feeds,demand:r.endDemand,connected,state,interrupted:!connected||state!=="live"||r.endDemand-served>1e-6,overload:loading>1,aState:state,bState:state};
+  const issue=terminalIssue(t)||(!m.devices[c.lvCB].closed?{...t,kind:"lv",reason:"20 KV INCOMER OPEN",device:c.lvCB}:null)||(()=>{const f=feeds.find(f=>!f.closed);return f?{...t,kind:"feeder",reason:"20 KV FEEDER OPEN",device:f.cb}:null})()||(r.endDemand-served>1e-6?{...t,kind:"unserved",reason:"UNSERVED DEMAND",device:null}:null)||(loading>1?{...t,kind:"overload",reason:"TRANSFORMER OVERLOAD",device:null}:null);
+  local[c.id]={issue,mw,served,loss,transformerLoss:r.transformerLoss*ratio,feederLoss:r.feederLoss*ratio,q,apparent,loading,voltage,feeds,demand:r.endDemand,connected,state,interrupted:!!issue&&issue.kind!=="overload",overload:loading>1,aState:state,bState:state};
   const region=regions[m.buses.find(b=>b.id===c.a).mapRegion];region.demand+=r.endDemand;region.served+=served;region.loss+=loss;
   endDemand+=r.endDemand;endServed+=served;distributionLoss+=loss;
  }
@@ -148,6 +162,7 @@ function operateCommand(m,selection,now){if(!selection)return "No selection";if(
 // MW sign is relative to edge a -> b, never a geographic compass direction.
 // Both terminals must be energized; one-ended charging/open or grounded lines
 // carry no simulated active transfer. A 0.5 MW display deadband prevents jitter.
+function flowWarning(flow){return !!flow&&(!!flow.issue||!!flow.interrupted||!!flow.overload||flow.state==="off"||flow.state==="grounded")}
 function transferDirection(flow){
  return flow?.state==="live"&&flow.aState==="live"&&flow.bState==="live"&&Number.isFinite(flow.mw)&&Math.abs(flow.mw)>=0.5?Math.sign(flow.mw):0;
 }

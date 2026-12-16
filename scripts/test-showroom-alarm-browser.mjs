@@ -110,10 +110,20 @@ try {
  await frame.evaluate(()=>{const p=m.ports.L01.J;for(const id of m.devices[p.ds].requires)m.devices[id].closed=false;render();openRegion('jakarta',true)});
  assert(await hmi.locator('[data-flow-warning="L01"]').count());
  assert(await hmi.locator('[data-flow-warning="L01"]').isVisible());
- assert.equal(await hmi.locator('[data-flow-edge="L01"]').textContent(),'0.00 MW');
+ assert.equal(await hmi.locator('[data-flow-edge="L01"]').textContent(),'L01 · 0.00 MW');
  const warning=await hmi.locator('[data-flow-warning="L01"]').boundingBox(),mwLabel=await hmi.locator('[data-flow-edge="L01"]').boundingBox();
  assert(warning.x+warning.width<mwLabel.x,'warning left, no overlap');
+ await hmi.locator('[data-warning-edge="L01"]').first().click();
+ await frame.waitForFunction(()=>page==="bay"&&station==="J"&&detail&&deviceKey===snap.flows.L01.issue.device);
+ await hmi.locator('#closeDetail').click();
+ await frame.evaluate(()=>{const key=alarmKey(station,G().id,"PDIS1");alarm(key,true,{station,group:G().id,source:"TEST TRIP"});render()});
+ await hmi.locator('[data-ack]').click();await hmi.locator('[data-reset-alarms]').click();
+ assert(await frame.evaluate(()=>alarmRecords.get(alarmKey(station,G().id,"PDIS1")).active));
+ await frame.evaluate(()=>{alarm(alarmKey(station,G().id,"PDIS1"),false);render()});
+ await hmi.locator('[data-reset-alarms]').click();
+ assert(await frame.evaluate(()=>!alarmRecords.has(alarmKey(station,G().id,"PDIS1"))));
  await frame.evaluate(()=>{m=model();initRegulators(m);alarmRecords.clear();render()});
+ await hmi.locator('#brandHome').click();assert.equal(await hmi.locator('#title').innerText(),'Java–Madura–Bali Grid SAS Simulation Demo');
  console.log('PASS generation inspect, equipment drilldown, wheel hierarchy and interrupted MW marker');
 
  for(const [width,height] of [[1280,720],[1920,1080],[3840,2160]]){
