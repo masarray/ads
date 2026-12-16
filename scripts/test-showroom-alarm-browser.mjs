@@ -59,7 +59,7 @@ try {
  await frame.evaluate(()=>openRegion('east',true));
  const targetNode=hmi.locator('#canvas [data-station="T"]');const r=await targetNode.boundingBox();assert(r);
  await page.mouse.move(r.x+r.width/2,r.y+r.height/2);await page.mouse.wheel(0,-180);
- await frame.waitForFunction(()=>page==="station"&&station==="T");
+ await frame.waitForFunction(()=>page==="station"&&station==="T",null,{timeout:5000}).catch(async e=>{throw Error("Station approach "+JSON.stringify(await frame.evaluate(()=>({page,station,view,zoomTarget,cameraGoal})))+" "+e.message)});
  await page.waitForTimeout(250);await page.mouse.wheel(0,180);await frame.waitForFunction(()=>page==="region"&&!zoomTarget);
  // Map-to-map rebase is mathematically continuous at the current pose, independent of aspect.
  assert(await frame.evaluate(()=>{const v=[300,250,800,800*850/1920],r=localView(v,'region','east'),w=worldView(r,'region','east');return w.every((x,i)=>Math.abs(x-v[i])<1e-8)}));
