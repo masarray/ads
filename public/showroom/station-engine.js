@@ -132,3 +132,12 @@ function acSnapshot(m,dc=solveReduced(m)){
  }
  result.generationMW=Object.values(result.generation).reduce((a,b)=>a+b,0);result.demandMW=dc.totalDemand-dc.unserved;return result;
 }
+
+// Equivalent GCB operation uses the same energized/ground conflict guard as SBO.
+function generatorSwitch(m,id,on){
+ const g=m.generators.find(x=>x.id===id);
+ if(!g||typeof on!=="boolean"||g.online===on)return false;
+ const prior=g.online;g.online=on;
+ if(on){try{if(solve(m).conflict){g.online=prior;return false}}catch(e){g.online=prior;throw e}}
+ return true;
+}

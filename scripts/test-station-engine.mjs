@@ -76,8 +76,8 @@ const ac=new Function('const geoData='+geo+';\n'+engine+`
  const ref=acSnapshot(net),P=.1,Q=P*Math.tan(Math.acos(.98)),X=.2,c=2*Q*X-1,expected=Math.sqrt((-c+Math.sqrt(c*c-4*X*X*(P*P+Q*Q)))/2);
  assert(ref.ok&&Math.abs(ref.voltage.b-expected)<1e-8,"analytical AC voltage");
  assert(Math.abs(ref.branches.e.pb+100)<1e-6&&Math.abs(ref.branches.e.qb+Q*1000)<1e-6,"analytical PQ receiving end");
- m.generators[0].online=false;const out=acSnapshot(topology(m));assert(out.ok&&!(m.generators[0].id in out.generation),"generator trip AC snapshot");
- for(const g of m.generators)g.online=false;const black=acSnapshot(topology(m));assert(black.ok&&black.generationMW===0&&black.demandMW===0,"blackout has no AC transfer");
+ assert(generatorSwitch(m,m.generators[0].id,false),"GCB open");const out=acSnapshot(topology(m));assert(out.ok&&!(m.generators[0].id in out.generation),"generator trip AC snapshot");
+ for(const g of m.generators)g.online=false;const black=acSnapshot(topology(m));assert(black.ok&&black.generationMW===0&&black.demandMW===0,"blackout has no AC transfer");const g=m.generators[0];m.devices.testEarth={type:"ES",closed:true,a:m.stations[g.bus].A};assert(!generatorSwitch(m,g.id,true)&&!g.online,"grounded generator connection rejected");delete m.devices.testEarth;assert(generatorSwitch(m,g.id,true),"GCB close after earth removed");
  return {lossMW:s.lossMW,generationMW:s.generationMW,demandMW:s.demandMW,residualMW:s.maxMismatch,iterations:s.iterations,analyticalVoltage:ref.voltage.b};
 `)();
 console.log("AC snapshot + analytical two-bus + nodal P/Q:",ac);

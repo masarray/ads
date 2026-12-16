@@ -478,7 +478,7 @@ function paintGenerator(){const g=m.generators.find(g=>g.id===inspectedGenerator
 function generatorControl(action){const g=m.generators.find(x=>x.id===inspectedGenerator);if(!g)return;
  if(action==="cancel"){genSelection=null;$("generatorStatus").textContent="Selection cancelled"}
  else if(action==="select"){if(!requireSession())return;genSelection={id:g.id,on:!g.online,until:Date.now()+15000};$("generatorStatus").textContent="Selected "+(genSelection.on?"CLOSE":"OPEN")+" · confirm Operate"}
- else if(action==="operate"){if(!requireSession()||!genSelection||genSelection.id!==g.id||Date.now()>=genSelection.until)return;g.online=genSelection.on;genSelection=null;log(g.name,"Generator "+(g.online?"connected":"disconnected"),{station:g.bus,group:"GCB",value:g.online?"CLOSED":"OPEN",cause:"local command"});$("generatorStatus").textContent="Command executed · simulation";render()}
+ else if(action==="operate"){if(!requireSession()||!genSelection||genSelection.id!==g.id||Date.now()>=genSelection.until)return;const on=genSelection.on;genSelection=null;if(!generatorSwitch(m,g.id,on)){$("generatorStatus").textContent="Command rejected · grounded or invalid state";paintGenerator();return}log(g.name,"Generator "+(g.online?"connected":"disconnected"),{station:g.bus,group:"GCB",value:g.online?"CLOSED":"OPEN",cause:"local command"});$("generatorStatus").textContent="Command executed · simulation";render()}
  paintGenerator();
 }
 function openACStudy(){if($("modelInfo").open)$("modelInfo").close();$("acDialog").showModal();$("acStation").innerHTML=m.buses.map(b=>'<option value="'+b.id+'">'+esc(b.name+" · "+b.kv+" kV")+'</option>').join("");$("acStation").value=station;refreshACStudy()}
