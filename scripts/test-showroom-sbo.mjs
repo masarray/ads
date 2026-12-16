@@ -7,3 +7,5 @@ await import('./test-station-engine.mjs');
 await import('./test-soe-journal.mjs');
 
 await import('./test-bay-measurements.mjs');
+
+await import('./test-showroom-wall.mjs');
