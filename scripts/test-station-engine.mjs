@@ -29,7 +29,7 @@ const flowResult=new Function('const geoData='+geo+';\n'+engine+'\n'+mapHelpers+
  ck(flowOverlay(line,-200,10,-100,10,500)==="","offscreen line");
  ck(flowOverlay(line,20,100,44,100,500).includes('data-short="true"'),"short line remains static");
  // Existing SVG is retained as flow reverses or crosses the deadband.
- let page="java",regionId="jakarta",profile="500",sldRenderKey="",hoverRegion="",mapRenderKey=[page,regionId,profile,...m.edges.map(e=>{const f=snap.flows[e.id];return f.state+":"+f.aState+":"+f.bState+":"+flowWarning(f)}),...m.buses.map(b=>snap.live[b.id]?1:0),...m.generators.map(g=>g.online?1:0)].join("|");
+ let page="java",regionId="jakarta",profile="500",sldRenderKey="",hoverRegion="",mapRenderKey=[page,regionId,profile,...m.edges.map(e=>{const f=snap.flows[e.id];return f.state+":"+f.aState+":"+f.bState+":"+flowWarning(f)}),...m.buses.map(b=>snap.live[b.id]?1:0),...m.generators.map(g=>g.online+":"+snap.local[g.portId].interrupted)].join("|");
  const node={dataset:{powerFlow:"L02",direction:"-1",speed:flowSpeed(f.L02)}}, label={dataset:{flowEdge:"L02"},textContent:mapFlowLabel(f.L02)};
  const canvas={querySelectorAll:q=>q==="[data-power-flow]"?[node]:q==="[data-flow-edge]"?[label]:[],set innerHTML(v){throw Error("map rebuilt on MW update")}};
  snap.flows.L02.mw=700;renderCanvas();ck(node.dataset.direction==="1"&&node.dataset.speed==="fast"&&label.textContent==="+700.00 MW","in-place flow reversal");
@@ -96,3 +96,27 @@ const governor=new Function('const geoData='+geo+';\n'+engine+`
  return {target,actual:solve(m).generation[g.id],balanced:next.residual};
 `)();
 console.log("Governor dispatch, capacity limits and offline validation PASS",governor);
+
+// V5.27: local circuit connectivity is solved, not painted onto a bus.
+const localCheck=new Function('const geoData='+geo+';\n'+engine+`
+ const m=model(),ck=(x,n)=>{if(!x)throw Error(n)},normal=solve(m);
+ ck(Object.values(m.stations).every(s=>m.nodes[s.A].p===0&&m.nodes[s.B].p===0),"no hidden demand on busbars");
+ ck(m.generators.every(g=>g.terminal===m.ports[g.portId][g.bus].node&&m.nodes[g.terminal].p===0),"generator tied to actual incomer terminal");
+ ck(Object.keys(m.loads).length===m.buses.length&&Object.values(m.loads).every(l=>m.nodes[l.node].p===-l.demand),"all demand attached to load bay terminals");
+ const g=m.generators.find(g=>m.stations[g.bus].kv===500),p=m.ports[g.portId][g.bus],cbs=m.devices[p.ds].requires;
+ ck(cbs.length===2&&command(m,cbs[0],false),"incomer breaker opens");
+ ck(Math.abs(solve(m).generation[g.id]-normal.generation[g.id])<1e-6,"alternate diameter supply");
+ ck(command(m,cbs[1],false),"second breaker opens");let s=solve(m);
+ ck(s.generation[g.id]===0&&s.local[g.portId].interrupted&&s.residual<1e-6,"incomer isolated and generation removed");
+ cbs.forEach(id=>ck(command(m,id,true),"restore incomer"));
+ const l=Object.values(m.loads).find(l=>m.nodes[l.node].kv===150),lp=m.ports[l.id][m.devices[Object.values(m.ports[l.id])[0].ds].station],cb=m.devices[lp.ds].requires[0];
+ ck(command(m,cb,false),"load breaker opens");s=solve(m);
+ ck(s.local[l.id].mw===0&&s.local[l.id].interrupted&&s.unserved>0&&s.totalGeneration<normal.totalGeneration&&s.residual<1e-6,"load shedding changes solved dispatch");
+ ck(command(m,cb,true),"restore load");
+ ck(generatorSwitch(m,g.id,false)&&solve(m).local[g.portId].interrupted,"GCB opens and warning active");
+ ck(generatorSwitch(m,g.id,true),"restore GCB");
+ for(const l of Object.values(m.loads))Object.values(m.ports[l.id]).forEach(p=>m.devices[p.ds].closed=false);
+ s=solve(m);ck(s.totalGeneration===0&&s.unserved===s.totalDemand&&Object.values(s.flows).every(f=>Math.abs(f.mw)<1e-8),"no connected load means no active transfer in lossless model");
+ return {generatorIncomers:m.generators.length,transformerLoadBanks:Object.keys(m.loads).length,localCircuits:Object.keys(m.local).length,loadShedMW:l.demand};
+`)();
+console.log("Local circuit electrical connectivity PASS",localCheck);

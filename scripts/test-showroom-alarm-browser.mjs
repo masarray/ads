@@ -49,6 +49,7 @@ try {
  await hmi.locator('#generatorOperate').click();
  assert.equal(await frame.evaluate(()=>snap.generation.sur),0);
  assert.match(await hmi.locator('#generatorSld').textContent(),/OPEN/);
+ assert.equal(await hmi.locator('#generatorSld .flow-warning').count(),1);
  await hmi.locator('#generatorSelect').click();await hmi.locator('#generatorOperate').click();
  assert(await frame.evaluate(()=>snap.generation.sur>0));
  assert.match(await hmi.locator('#generatorSld').textContent(),/CLOSED/);
@@ -65,7 +66,10 @@ try {
  const closeIds=["generatorClose","acClose","exportClose","alarmTestClose","reportClose","closeDetail","closeCommandDialog","closeModelInfo","soeClose"];
  assert(await frame.evaluate(ids=>ids.every(id=>document.getElementById(id).classList.contains("icon-close")&&document.getElementById(id).innerHTML===document.getElementById("generatorClose").innerHTML),closeIds));
 
- await hmi.locator('#generatorClose').click();
+ await hmi.locator('#generatorStation').click();
+ await frame.waitForFunction(()=>page==="bay");
+ assert(await hmi.locator('[data-local-circuit="GEN-sur"]').count());
+ await hmi.locator('#navHome').click();
  await hmi.locator('#acStudy').click();
  assert.match(await hmi.locator('#acStatus').innerText(),/Converged/);
  assert.match(await hmi.locator('#acMetrics').innerText(),/Series losses/);
@@ -96,6 +100,8 @@ try {
  assert(await hmi.locator('[data-flow-warning="L01"]').count());
  assert(await hmi.locator('[data-flow-warning="L01"]').isVisible());
  assert.equal(await hmi.locator('[data-flow-edge="L01"]').textContent(),'0.00 MW');
+ const warning=await hmi.locator('[data-flow-warning="L01"]').boundingBox(),mwLabel=await hmi.locator('[data-flow-edge="L01"]').boundingBox();
+ assert(warning.x+warning.width<mwLabel.x,'warning left, no overlap');
  await frame.evaluate(()=>{m=model();initRegulators(m);alarmRecords.clear();render()});
  console.log('PASS generation inspect, equipment drilldown, wheel hierarchy and interrupted MW marker');
 
