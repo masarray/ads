@@ -149,7 +149,7 @@ try {
  await idlePage.waitForFunction(()=>!active&&phase==="interactive");
  assert(await operating.evaluate(()=>!showroomPaused&&page==="region"&&regionId==="east"),"wake gesture consumed without navigation");
  await idlePage.close();
- console.log("PASS idle-only kiosk, busy command protection, weighted tour dwell, alternating slides, mouse/touch wake and preserved HMI");
+ console.log("PASS idle-only kiosk, busy command protection, weighted tour dwell, alternating slides, mouse/pointer wake and preserved HMI");
 
 
 

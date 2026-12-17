@@ -31,7 +31,8 @@ function startTour(){tourIndex=0;setPhase("tour");if(!tourLoaded&&!tour.getAttri
 async function present(manual=false){if(active||hmiBusy()||(!manual&&!idleReady()))return;active=true;const ticket=++epoch;clearTimeout(timer);overlay.classList.add("active");frame.style.visibility="hidden";pauseHmi(frame,true);overlay.focus({preventScroll:true});setPhase("loading");fallback.style.display="grid";slide.style.display="none";hideTour();const next=await readPlaylist();if(!active||ticket!==epoch)return;cfg=next;if(slideIndex>=cfg.slides.length)slideIndex=0;groupCount=0;startTour();}
 function wake(e){if(!active)return;if(e){e.preventDefault();e.stopImmediatePropagation();}active=false;wakeGesture=false;epoch++;clearTimeout(timer);setPhase("interactive");overlay.classList.remove("active");frame.style.visibility="visible";pauseHmi(frame,false);hideTour();slide.style.display="none";last=performance.now();el("sas").focus({preventScroll:true});}
 // The click/touch that dismisses the show is consumed; it never reaches a breaker.
-overlay.addEventListener("pointermove",e=>{if(!wakeGesture&&!e.buttons&&e.pointerType==="mouse"&&(e.movementX||e.movementY))wake(e)},{passive:false});
+overlay.addEventListener("pointermove",e=>{if(!wakeGesture&&!e.buttons&&e.pointerType==="mouse")wake(e)},{passive:false});
+overlay.addEventListener("mousemove",e=>{if(!wakeGesture&&!e.buttons)wake(e)},{passive:false});
 overlay.addEventListener("pointerdown",e=>{if(!active)return;wakeGesture=true;epoch++;clearTimeout(timer);pauseHmi(tour,true);e.preventDefault();try{overlay.setPointerCapture(e.pointerId)}catch{}},{passive:false});
 overlay.addEventListener("pointerup",e=>{if(wakeGesture)wake(e)},{passive:false});
 overlay.addEventListener("pointercancel",wake,{passive:false});
