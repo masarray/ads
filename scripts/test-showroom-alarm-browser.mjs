@@ -59,9 +59,13 @@ try {
  canvas.dispatchEvent(new PointerEvent("pointermove",{bubbles:true,clientX:x,clientY:y}));return {expected,first,second:hoverRegion}});
  assert(hover.expected&&hover.expected===hover.first&&hover.first===hover.second,"region stays highlighted over grid node");
  await frame.evaluate(()=>openRegion('east',true));
+ const offNode=await frame.evaluate(()=>{const n=canvas.querySelector('[data-station="T"]'),r=n.getBoundingClientRect();for(const dx of [24,36,-24,-36]){const x=r.x+r.width/2+dx,y=r.y+r.height/2;if(!document.elementFromPoint(x,y)?.closest("[data-station]"))return {x,y}}throw Error("no off-node sample")});
+ await frame.evaluate(({x,y})=>canvas.dispatchEvent(new WheelEvent("wheel",{bubbles:true,cancelable:true,clientX:x,clientY:y,deltaY:-180})),offNode);
+ await frame.waitForFunction(()=>!zoomTarget);assert(await frame.evaluate(()=>page==="region"&&view[2]<1450),"off-node zoom stays on map");
+ await frame.evaluate(()=>openRegion('east',true));await frame.waitForFunction(()=>!zoomTarget);
  const targetNode=hmi.locator('#canvas [data-station="T"]');const r=await targetNode.boundingBox();assert(r);
  await frame.evaluate(()=>{window.approachSamples=[];const tick=()=>{if(page!=="region")return;const n=canvas.querySelector('[data-station="T"]'),r=n.getBoundingClientRect();window.approachSamples.push([r.x+r.width/2,r.y+r.height/2]);requestAnimationFrame(tick)};requestAnimationFrame(tick)});
- await page.mouse.move(r.x+r.width/2,r.y+r.height/2);await page.mouse.wheel(0,-180);
+ await page.mouse.move(r.x+r.width/2,r.y+r.height/2);assert(await targetNode.evaluate(e=>e.matches(":hover")&&getComputedStyle(e).cursor==="zoom-in"),"visible station hover");await page.mouse.wheel(0,-180);
  await frame.waitForFunction(()=>page==="station"&&station==="T",null,{timeout:5000}).catch(async e=>{throw Error("Station approach "+JSON.stringify(await frame.evaluate(()=>({page,station,view,zoomTarget,cameraGoal})))+" "+e.message)});
  assert(await frame.evaluate(()=>approachSamples.length>1&&approachSamples.every(p=>Math.hypot(p[0]-approachSamples[0][0],p[1]-approachSamples[0][1])<3)),"station remains under cursor through approach");
  await page.waitForTimeout(250);await page.mouse.wheel(0,180);await frame.waitForFunction(()=>page==="region"&&!zoomTarget);

@@ -316,6 +316,7 @@ main.camera-moving .province-active{transition:none}
  
 #mapHud{position:absolute;left:0;top:0;width:100%;height:clamp(34px,4.05vw,78px);background:#090e14;pointer-events:none;z-index:2}
 #mapHud[hidden]{display:none}
+#canvas.map-camera rect[data-station]:hover{stroke:#eaffff;stroke-width:3.6;filter:drop-shadow(0 0 5px #78f6ed);cursor:zoom-in}
 #canvas.map-camera,.camera-dissolve.map-camera{position:absolute;left:0;top:clamp(34px,4.05vw,78px);width:100%;height:calc(100% - clamp(34px,4.05vw,78px))}
 #canvas .unit-hit{fill:transparent;stroke:none}
 #canvas .unit-row:hover .unit-hit,#canvas .unit-row:focus-visible .unit-hit{fill:#77e6e008;stroke:none}
@@ -967,7 +968,6 @@ canvas.addEventListener("keydown",e=>{const id=e.target.dataset?.region;if(id&&(
 window.addEventListener("resize",()=>setView([...view]));document.addEventListener("keydown",e=>{if(e.key==="Escape"&&detail&&!$("commandDialog").open)closeDetail()});
 function zoomBox(v,x,y,w){const f=w/v[2];return [x+(v[0]-x)*f,y+(v[1]-y)*f,w,v[3]*f]}
 function pointerAt(e,v){const r=canvas.getBoundingClientRect(),a=actualView(v),scale=Math.min(r.width/a[2],r.height/a[3]);return [a[0]+(e.clientX-r.left-(r.width-a[2]*scale)/2)/scale,a[1]+(e.clientY-r.top-(r.height-a[3]*scale)/2)/scale]}
-function closestStation(e,max=62){let best=null,distance=max;for(const el of canvas.querySelectorAll("[data-station]")){const b=el.getBoundingClientRect(),d=Math.hypot(b.x+b.width/2-e.clientX,b.y+b.height/2-e.clientY);if(d<distance){distance=d;best=el}}return best}
 function switchMap(p,id,target){
  const before=screenSnapshot(),w=worldView(view),g=worldView(target);
  navigate(p,{regionId:id,view:localView(w,p,id)},before);
@@ -984,14 +984,14 @@ canvas.addEventListener("wheel",e=>{
   const base=cameraGoal||view,[x,y]=pointerAt(e,base),factor=Math.exp(delta*.0025),nw=Math.max(page==="java"?240:400,Math.min(page==="java"?1920:2600,base[2]*factor));
   let to=zoomBox(base,x,y,nw);if(page==="java"&&nw>=1919)to=[...FULL_VIEW];
   if(page==="java"&&inward){
-   const near=closestStation(e),id=e.target.closest?.("[data-region]")?.dataset.region||e.target.closest?.("[data-drill]")?.dataset.drill||(near?B(near.dataset.station).mapRegion:null)||regionForPoint(...pointerAt(e,view));
+   const near=e.target.closest?.("[data-station]"),id=e.target.closest?.("[data-region]")?.dataset.region||e.target.closest?.("[data-drill]")?.dataset.drill||(near?B(near.dataset.station).mapRegion:null)||regionForPoint(...pointerAt(e,view));
    if(id&&nw<=REGIONS[id].camera[2]*1.05){
     const w=worldView(to),c=REGIONS[id].camera; if(w[2]>c[2]){to=zoomBox(to,x,y,c[2])}switchMap("region",id,to);return
    }
   }
   if(page==="region"){
    if(!inward&&nw>=1920){switchMap("java",regionId,to);return}
-   if(inward){const near=e.target.closest?.("[data-station]")||closestStation(e);if(near&&nw<=1450){zoomStation(near.dataset.station,near,to);return}}
+   if(inward){const near=e.target.closest?.("[data-station]");if(near&&nw<=1450){zoomStation(near.dataset.station,near,to);return}}
   }
   flyCamera(to);return
  }
