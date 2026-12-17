@@ -160,3 +160,16 @@ const plantTest=new Function('const geoData='+geo+';\n'+engine+`
  return {units:g.units.length,initialMW:normal.generation.pai,afterTripMW:next.generation.pai,residual:next.residual};
 `)();
 console.log("Plant unit dispatch PASS",plantTest);
+
+// V5.34: representative inventory and WIB load profile, including CCGT heat dependency.
+const v534=new Function('const geoData='+geo+';\n'+engine+`
+ const m=model(),g=m.generators.find(g=>g.id==="gre"),ck=(x,n)=>{if(!x)throw Error(n)};
+ ck(g.units.length===12&&g.units.filter(u=>u.label.startsWith("GT")).length===9&&g.units.filter(u=>u.label.startsWith("ST")).length===3,"Gresik GT/ST inventory");
+ const results=[];for(const h of [3,12,19]){m.loadHour=h;const s=solve(m);ck(s.residual<1e-6&&s.endUnserved<1e-6,"balanced daily demand");ck(s.regions.jakarta.demand>s.regions.central.demand&&s.regions.jakarta.demand>s.regions.east.demand,"western load concentration");results.push({h,demand:s.endDemand,westShare:(s.regions.jakarta.demand+s.regions.west.demand)/s.endDemand,residual:s.residual})}
+ ck(results[2].demand>results[1].demand&&results[1].demand>results[0].demand,"evening peak and morning valley");
+ for(const u of g.units.filter(u=>u.block==="Block 1"&&u.label.startsWith("GT")))ck(unitSwitch(m,g.id,u.id,false),"GT switch");
+ const st=g.units.find(u=>u.id==="10"),out=solve(m);ck(unitMW(g,st,out)===0&&out.generation.gre>0,"no steam power without GT heat source; other blocks operating");
+ ck(Math.abs(g.units.reduce((a,u)=>a+unitMW(g,u,out),0)-out.generation.gre)<1e-7,"unit sum balanced");
+ return results;
+`)();
+console.log("V5.34 daily profile and Gresik inventory PASS",v534);

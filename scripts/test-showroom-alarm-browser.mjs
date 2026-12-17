@@ -99,6 +99,24 @@ try {
  await hmi.locator('#navHome').click();await page.waitForTimeout(260);
  await hmi.locator('#sessionButton').click();
  console.log("PASS Paiton unit SLD, independent switching, redispatch, alarm ACK RESET and command direction color");
+ await frame.evaluate(()=>inspectGenerator("gre"));await frame.waitForFunction(()=>page==="plant");
+ assert.equal(await hmi.locator("[data-gen-unit]").count(),12);
+ assert.equal(await hmi.locator("[data-measurement='plant-gre']").count(),1);
+ await hmi.locator(".plant-link").click();await frame.waitForFunction(()=>page==="station"&&station==="xgre");
+ await hmi.locator("#navHome").click();await page.waitForTimeout(250);
+ console.log("PASS Gresik 3 blocks, 12 machines, plant export metering and linked 500 kV station");
+ const tourPage=await browser.newPage({reducedMotion:"reduce"});
+ await tourPage.goto("http://127.0.0.1:"+server.address().port+"/showroom/?tour=1");
+ await tourPage.waitForFunction(()=>typeof showTourStep==="function");
+ for(const [step,expected] of [["jakarta","region"],["ciputat","station"],["ibt","bay"],["parung","station"],["distribution","bay"],["parent","station"],["map","region"],["java","java"],["east","region"],["gresik","plant"],["gt","unit"],["gresikPlant","plant"],["gresikGrid","station"]]){
+  assert(await tourPage.evaluate(step=>showTourStep(step),step));
+  await tourPage.waitForFunction(expected=>page===expected,expected);
+ }
+ assert(await tourPage.evaluate(()=>tourMode&&m.generators.every(g=>g.units.every(u=>u.online))));
+ await tourPage.close();
+ console.log("PASS isolated guided tour route with 500 kV, IBT, 150/20 kV and Gresik units");
+
+
  const g=hmi.locator('[data-generator="sur"]');await g.click();await frame.waitForFunction(()=>page==="plant");await hmi.locator('[data-gen-unit="1"]').click();
  assert.match(await hmi.locator('#title').innerText(),/Suralaya/);
  await gcb.click();
@@ -107,7 +125,7 @@ try {
  await hmi.locator('#submitAuth').click();
  await open.click();
  await operate.click();
- assert.equal(await frame.evaluate(()=>snap.generation.sur),0);
+ assert(await frame.evaluate(()=>{const g=m.generators.find(g=>g.id==="sur");return snap.generation.sur>0&&unitMW(g,g.units[0],snap)===0}));
  assert.match(await hmi.locator('#generatorSld').textContent(),/OPEN/);
  assert.equal(await hmi.locator('#generatorSld .flow-warning').count(),1);
  await gcb.click();await close.click();await operate.click();

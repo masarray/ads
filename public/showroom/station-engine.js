@@ -1,15 +1,40 @@
-// Public nameplate ratings for Paiton; other plants remain explicitly equivalent until verified.
+// Public inventories (see V5.34.md). Ratings are nameplate; dispatch is scaled
+// to the capacity represented by this reduced teaching network.
 const PAITON_UNITS=[[1,400],[2,400],[3,815],[5,610],[6,610],[7,615],[8,615],[9,660]];
-function plantUnits(g){const list=({pai:PAITON_UNITS,bat:[[1,1000],[2,1000]],cir:Array.from({length:8},(_,i)=>[i+1,126])})[g.id]||[[1,g.maxMW]],sum=list.reduce((a,u)=>a+u[1],0);return list.map(([id,rating])=>({id:String(id),rating,capacity:g.maxMW*rating/sum,online:true,equivalent:!["pai","bat","cir"].includes(g.id)}))}
+const GRESIK_UNITS=[1,2,3].flatMap(b=>[[b+"1",112,"GT "+b+"1","Block "+b],[b+"2",112,"GT "+b+"2","Block "+b],[b+"3",112,"GT "+b+"3","Block "+b],[b+"0",189,"ST "+b+"0","Block "+b]]);
+const PLANT_INVENTORY={
+ pai:PAITON_UNITS,bat:[[1,1000],[2,1000]],cir:Array.from({length:8},(_,i)=>[i+1,126]),
+ sur:[[1,400],[2,400],[3,400],[4,400],[5,600],[6,600],[7,600]],
+ gre:GRESIK_UNITS,sag:Array.from({length:4},(_,i)=>[i+1,175]),
+ jawa1:[[1,880,"Block 1"],[2,880,"Block 2"]],
+ cire:[[1,660],[2,1000]],tjb:[[1,660],[2,660],[3,660],[4,660],[5,1000],[6,1000]],
+ cil:[[1,300],[2,300],[3,660],[4,1000]],
+ mtaw:[[1,1,"Block 1"],[2,1,"Block 2"],[3,1,"Block 3"],[4,1,"Block 4"],[5,1,"Block 5"]],
+ mkar:[[1,1,"Block 1"],[2,1,"Block 2"],[3,1,"Block 3"]],
+ bcel:[[1,142],[2,142],[3,142]]
+};
+const BLOCK_EQUIVALENTS=new Set(["mtaw","mkar","jawa1"]);
+function plantUnits(g){const list=PLANT_INVENTORY[g.id]||[[1,g.maxMW,"Equivalent unit"]],sum=list.reduce((a,u)=>a+u[1],0),unknown=["mtaw","mkar"].includes(g.id),cap=unknown?g.maxMW:Math.min(g.maxMW,sum);return list.map(([id,rating,label,block])=>({id:String(id),label:label||"UNIT "+id,block,rating:unknown?null:rating,capacity:cap*rating/sum,online:true,equivalent:!PLANT_INVENTORY[g.id]||BLOCK_EQUIVALENTS.has(g.id)}))}
+function wibHour(ms=Date.now()){return ((ms/3600000+7)%24+24)%24}
+// Normalized evening peak, daytime commercial shoulder and overnight valley.
+// Interpolation is continuous; the profile is a teaching approximation, not measured telemetry.
+const DAILY_LOAD=[.72,.68,.65,.64,.65,.69,.75,.81,.87,.91,.94,.95,.94,.92,.92,.94,.97,.99,1,1,.98,.92,.85,.78,.72];
+function loadProfile(hour,kind){if(!Number.isFinite(hour))return 1;const h=(hour%24+24)%24,i=Math.floor(h),f=h-i,base=DAILY_LOAD[i]*(1-f)+DAILY_LOAD[i+1]*f;
+ const business=Math.exp(-(((h-11)/4)**2)),evening=Math.exp(-(((h-19)/3)**2));
+ return Math.min(1,base+(kind==="Commercial"?.05*business-.05*evening:kind==="Industrial"?.06*(1-base):kind==="Residential"?-.04*business+.025*evening:0))}
 function unitOnline(g,u){return g.online&&u.online}
-function availableMW(g){return g.units?g.units.reduce((a,u)=>a+(unitOnline(g,u)?u.capacity:0),0):g.online?g.maxMW:0}
-function unitMW(g,u,snapshot){const cap=availableMW(g);return cap&&unitOnline(g,u)?(snapshot.generation[g.id]||0)*u.capacity/cap:0}
+function effectiveUnitCapacity(g,u){if(!unitOnline(g,u))return 0;if(g.id==="gre"&&u.label.startsWith("ST ")){const gt=g.units.filter(v=>v.block===u.block&&v.label.startsWith("GT "));return u.capacity*gt.filter(v=>unitOnline(g,v)).length/gt.length}return u.capacity}
+function availableMW(g){return g.units?g.units.reduce((a,u)=>a+effectiveUnitCapacity(g,u),0):g.online?g.maxMW:0}
+function unitMW(g,u,snapshot){const cap=availableMW(g);return cap&&unitOnline(g,u)?(snapshot.generation[g.id]||0)*effectiveUnitCapacity(g,u)/cap:0}
 function unitSwitch(m,id,uid,on){const g=m.generators.find(x=>x.id===id),u=g?.units.find(x=>x.id===uid);if(!u||typeof on!=="boolean"||unitOnline(g,u)===on)return false;if(g.units.length===1)return generatorSwitch(m,id,on);
  const prior=g.units.map(x=>x.online),master=g.online;u.online=on;if(on&&!master){g.online=true;for(const other of g.units)if(other!==u)other.online=false}
  if(on&&solve(m).conflict){g.units.forEach((x,i)=>x.online=prior[i]);g.online=master;return false}return true}
 // V5.3: canonical synthetic station node-breaker graph, reduced DC model.
 function model(){
  const m={buses:geoData.buses.map(b=>({...b})),edges:geoData.edges.map(e=>({...e})),generators:geoData.generators.map(g=>({...g,units:plantUnits(g)})),nodes:{},devices:{},stations:{},ports:{},local:{},loads:{}};
+ // Shift the equivalent load centres westward without inventing additional live substations.
+ const loadScale={jakarta:1.80,west:.78,central:.94,east:.93,bali:1,madura:1};
+ for(const b of m.buses)if(b.p<0)b.p*=loadScale[b.mapRegion]??1;
  const node=(s,id,p=0,source=false)=>{const n=s.id+"/"+id;m.nodes[n]={id:n,kv:s.kv,x:s.x,p,source};return n};
  const dev=(s,g,name,type,a,b,closed=true)=>{const id=s.id+"/"+g.id+"/"+name;m.devices[id]={id,name,type,a,b,closed,station:s.id,group:g.id,requires:[]};g.devices.push(id);return id};
  const req=(id,cb)=>m.devices[id].requires=cb;
@@ -39,6 +64,7 @@ function model(){
    const j=node(s,g.id+"/selector"),t=node(s,g.id+"/tap"),da=dev(s,g,"DS-A","DS",A,j),db=dev(s,g,"DS-B","DS",B,j,false),cb=dev(s,g,"CB-01","CB",j,t);req(da,[cb]);req(db,[cb]);g.selector={da,db,cb,j,t};g.ports=[port(s,g,c,t,1,[cb])];attach(c,g.ports[0]);
   }
  }
+ m.busById=Object.fromEntries(m.buses.map(b=>[b.id,b]));m.edgeById=Object.fromEntries(m.edges.map(e=>[e.id,e]));
  return m;
 }
 function topology(m,t=0){
@@ -52,8 +78,8 @@ function topology(m,t=0){
  const loads={};
  for(const l of Object.values(m.loads)){
   const c=m.local[l.id],root=roots[l.node],n=m.nodes[l.node];
-  const profile=1+.025*Math.sin(t/18+n.x/300);
-  const feeds=c.feeders.map(f=>({...f,demand:l.demand*f.weight*profile,closed:m.devices[c.lvCB].closed&&m.devices[f.cb].closed}));
+  const profile=1;
+  const feeds=c.feeders.map(f=>({...f,demand:l.demand*f.weight*profile*loadProfile(m.loadHour,f.kind),closed:m.devices[c.lvCB].closed&&m.devices[f.cb].closed}));
   const endDemand=feeds.reduce((sum,f)=>sum+f.demand,0),P=feeds.reduce((sum,f)=>sum+(f.closed?f.demand:0),0),Q=feeds.reduce((sum,f)=>sum+(f.closed?f.demand*Math.tan(Math.acos(f.pf)):0),0);
   const feederLoss=feeds.reduce((sum,f)=>sum+(f.closed?((f.demand/f.pf)**2/400)*f.rOhm:0),0);
   const loadMVA=Math.hypot(P+feederLoss,Q),cu=c.fullLoadMW*(loadMVA/c.ratingMVA)**2,core=c.noLoadMW;
@@ -94,7 +120,7 @@ function solveReduced(m,t=0){
  for(const b of m.buses){if(seen.has(b.id))continue;let q=[b.id];seen.add(b.id);for(let i=0;i<q.length;i++)for(const n of adj.get(q[i]))if(!seen.has(n)){seen.add(n);q.push(n)}
  const members=new Set(q),units=generators.filter(g=>g.online&&g.maxMW>0&&members.has(g.bus)),capacity=units.reduce((a,g)=>a+g.maxMW,0),slack=units[0]?.bus,energized=capacity>0;
  let demand=0;
- for(const id of q){const v=bus.get(id);const d=Math.max(0,-v.p)*(1+.025*Math.sin(t/18+v.x/300))+(v.fixedDemand||0);demandByBus[id]=d;demand+=d;live[id]=energized;theta[id]=0;inj[id]=0;}
+ for(const id of q){const v=bus.get(id);const d=Math.max(0,-v.p)+(v.fixedDemand||0);demandByBus[id]=d;demand+=d;live[id]=energized;theta[id]=0;inj[id]=0;}
  const supply=Math.min(capacity,demand),served=demand>0?supply/demand:0;
  for(const id of q){servedByBus[id]=demandByBus[id]*served;inj[id]=-servedByBus[id]}
  if(energized){
@@ -109,7 +135,7 @@ function solveReduced(m,t=0){
  islands.push({ids:q,energized,slack,demand,generation:supply,unserved:demand-supply,reserve:capacity-supply});
  }
  for(const e of m.edges){const a=bus.get(e.a),b=bus.get(e.b),mw=e.aClosed&&e.bClosed&&e.aDS&&e.bDS&&!e.ground&&live[e.a]&&live[e.b]?(theta[e.a]-theta[e.b])/e.x*1000:0;const energized=(e.aClosed&&e.aDS&&live[e.a])||(e.bClosed&&e.bDS&&live[e.b]);const state=e.ground?"grounded":energized?"live":"off";const amps=kv=>Math.abs(mw)*1000/(Math.sqrt(3)*kv*.98);flows[e.id]={mw,state,ia:amps(a.kv),ib:amps(b.kv)};}
- const residual=Math.max(...m.buses.map(b=>Math.abs(inj[b.id]-m.edges.reduce((s,e)=>s+(e.a===b.id?flows[e.id].mw:e.b===b.id?-flows[e.id].mw:0),0))));
+ const net={...inj};for(const e of m.edges){net[e.a]-=flows[e.id].mw;net[e.b]+=flows[e.id].mw}const residual=Math.max(0,...Object.values(net).map(Math.abs));
  return {live,flows,inj,islands,residual,generation,demandByBus,servedByBus,totalGeneration:islands.reduce((a,i)=>a+i.generation,0),totalDemand:islands.reduce((a,i)=>a+i.demand,0),unserved:islands.reduce((a,i)=>a+i.unserved,0),reserve:islands.reduce((a,i)=>a+i.reserve,0)};
 }
 
@@ -147,12 +173,12 @@ function solve(m,t=0){
   const feeds=r.feeds.map(f=>{states[f.node]=lvLive&&f.closed?"live":"off";return {...f,mw:lvLive&&f.closed?f.demand*ratio:0,state:states[f.node]}});
   const issue=terminalIssue(t)||(!m.devices[c.lvCB].closed?{...t,kind:"lv",reason:"20 KV INCOMER OPEN",device:c.lvCB}:null)||(()=>{const f=feeds.find(f=>!f.closed);return f?{...t,kind:"feeder",reason:"20 KV FEEDER OPEN",device:f.cb}:null})()||(r.endDemand-served>1e-6?{...t,kind:"unserved",reason:"UNSERVED DEMAND",device:null}:null)||(loading>1?{...t,kind:"overload",reason:"TRANSFORMER OVERLOAD",device:null}:null);
   local[c.id]={issue,mw,served,loss,transformerLoss:r.transformerLoss*ratio,feederLoss:r.feederLoss*ratio,q,apparent,loading,voltage,feeds,demand:r.endDemand,connected,state,interrupted:!!issue&&issue.kind!=="overload",overload:loading>1,aState:state,bState:state};
-  const region=regions[m.buses.find(b=>b.id===c.a).mapRegion];region.demand+=r.endDemand;region.served+=served;region.loss+=loss;
+  const region=regions[m.busById[c.a].mapRegion];region.demand+=r.endDemand;region.served+=served;region.loss+=loss;
   endDemand+=r.endDemand;endServed+=served;distributionLoss+=loss;
  }
- for(const g of m.generators){const b=m.buses.find(b=>b.id===g.bus),r=regions[b.mapRegion];r.generation+=res.generation[g.id]||0;r.available+=availableMW(g);}
+ for(const g of m.generators){const b=m.busById[g.bus],r=regions[b.mapRegion];r.generation+=res.generation[g.id]||0;r.available+=availableMW(g);}
  for(const r of Object.values(regions)){r.unserved=r.demand-r.served;r.netImport=r.served+r.loss-r.generation;}
- return {...res,regions,live,flows:{...flows,...local},local,states,endDemand,endServed,distributionLoss,endUnserved:endDemand-endServed,conflict:[...groundRoots].some(r=>res.live[r]),reducedNodes:topo.buses.length};
+ return {...res,roots:topo.roots,regions,live,flows:{...flows,...local},local,states,endDemand,endServed,distributionLoss,endUnserved:endDemand-endServed,conflict:[...groundRoots].some(r=>res.live[r]),reducedNodes:topo.buses.length};
 }
 function checkCommand(m,id,on){
  const d=m.devices[id];if(!d||typeof on!=="boolean")return "Unknown equipment";

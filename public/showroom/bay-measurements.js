@@ -2,7 +2,7 @@
 // No AC load flow, physical transformer model, IED or external command interface.
 const DEMO_PF=.98, TAP_MIN=-8,TAP_MAX=8;
 const voltageRoots=new WeakMap();
-function measurementRoots(m,snap){let r=voltageRoots.get(snap);if(!r){r=topology(m).roots;voltageRoots.set(snap,r)}return r}
+function measurementRoots(m,snap){if(snap.roots)return snap.roots;let r=voltageRoots.get(snap);if(!r){r=topology(m).roots;voltageRoots.set(snap,r)}return r}
 function initRegulators(m){m.regulators=Object.fromEntries(m.edges.filter(e=>e.id.startsWith("TR")).map(e=>[e.id,{tap:0,mode:"MANUAL",since:null,lastStep:-Infinity}]))}
 function busVoltage(m,snap,node,t=0){
  if(snap.states[node]!=="live")return 0;
