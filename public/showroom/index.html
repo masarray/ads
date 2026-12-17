@@ -886,7 +886,7 @@ for(const event of ["pointerup","pointercancel","lostpointercapture"])$("sboDrag
 
 function zoomStation(id,el,target=null){const st=m.stations[id];if(!st)return;if(!isMap(page)){openStation(id);return}
  const before=screenSnapshot(),g=st.groups[0];closeDetail();
- const enter=()=>{const landed=screenSnapshot();navigate("station",bayContext(g,id),before);stationMapReturn={...landed,station:id};semanticUntil=performance.now()+180};
+ const enter=()=>{const landed=screenSnapshot();navigate("station",bayContext(g,id),before);stationMapReturn=landed.page==="region"?{...landed,station:id}:{...landed,page:"region",regionId:B(id).mapRegion,profile:"all",view:localView(worldView(landed.view,landed.page,landed.regionId),"region",B(id).mapRegion),station:id};semanticUntil=performance.now()+180};
  if(target)flyCamera(target,enter,"station");else enter()
 }
 function openStation(id,edge){const st=m.stations[id];if(!st)return;const g=st.groups.find(g=>g.ports.some(p=>p?.edge===edge))||st.groups[0];navigate("station",bayContext(g,id,edge))}
