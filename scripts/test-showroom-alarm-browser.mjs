@@ -115,6 +115,42 @@ try {
  assert(await tourPage.evaluate(()=>tourMode&&m.generators.every(g=>g.units.every(u=>u.online))));
  await tourPage.close();
  console.log("PASS isolated guided tour route with 500 kV, IBT, 150/20 kV and Gresik units");
+ // Real kiosk idle state machine: no tour under operator activity or an open command dialog.
+ const idlePage=await browser.newPage({reducedMotion:"reduce"});
+ await idlePage.route("**/kiosk/slides/playlist.json",r=>r.fulfill({json:{idleSeconds:120,slideSeconds:3,slidesPerTour:1,tourSeconds:3,slides:["test/slide.svg"]}}));
+ await idlePage.route("**/kiosk/slides/test/slide.svg",r=>r.fulfill({contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"/>'}));
+ await idlePage.goto("http://127.0.0.1:"+server.address().port+"/kiosk/");
+ await idlePage.frameLocator("#hmi").locator("#alarmTable").waitFor();
+ const operating=idlePage.frames().find(f=>f.url().endsWith("/showroom/"));
+ await operating.evaluate(()=>openRegion("east",true));
+ assert(await idlePage.evaluate(()=>!active&&phase==="interactive"));
+ await operating.evaluate(()=>document.getElementById("commandDialog").showModal());
+ await idlePage.evaluate(()=>{last=performance.now()-121000;});
+ await idlePage.waitForTimeout(700);
+ assert(await idlePage.evaluate(()=>!active&&hmiBusy()),"open operator dialog suppresses idle tour");
+ await operating.evaluate(()=>document.getElementById("commandDialog").close());
+ await operating.evaluate(()=>document.dispatchEvent(new PointerEvent("pointermove",{bubbles:true})));
+ await idlePage.waitForTimeout(700);
+ assert(await idlePage.evaluate(()=>!active&&performance.now()-last<2000),"operator activity resets idle countdown");
+ await idlePage.evaluate(()=>{last=performance.now()-121000;});
+ await idlePage.waitForFunction(()=>active&&phase==="tour"&&overlay.dataset.tour==="java");
+ const tf=idlePage.frames().find(f=>f.url().includes("tour=1"));
+ assert(await tf.evaluate(()=>showroomTourDwell("java",12)===24&&showroomTourDwell("east",12)===18&&showroomTourDwell("ibt",12)===6));
+ assert(await operating.evaluate(()=>showroomPaused&&page==="region"&&regionId==="east"));
+ await idlePage.evaluate(()=>{tourIndex=steps.length-1;runStep()});
+ await idlePage.waitForFunction(()=>phase==="slide");
+ await idlePage.waitForFunction(()=>phase==="tour"&&overlay.dataset.tour==="java");
+ await idlePage.mouse.move(100,100);
+ await idlePage.waitForFunction(()=>!active&&phase==="interactive");
+ assert(await operating.evaluate(()=>!showroomPaused&&page==="region"&&regionId==="east"),"wake returns to original operational screen");
+ await idlePage.evaluate(()=>{last=performance.now()-121000;});
+ await idlePage.waitForFunction(()=>active&&phase==="tour");
+ await idlePage.mouse.down();await idlePage.mouse.up();
+ await idlePage.waitForFunction(()=>!active&&phase==="interactive");
+ assert(await operating.evaluate(()=>!showroomPaused&&page==="region"&&regionId==="east"),"wake gesture consumed without navigation");
+ await idlePage.close();
+ console.log("PASS idle-only kiosk, busy command protection, weighted tour dwell, alternating slides, mouse/touch wake and preserved HMI");
+
 
 
  const g=hmi.locator('[data-generator="sur"]');await g.click();await frame.waitForFunction(()=>page==="plant");await hmi.locator('[data-gen-unit="1"]').click();
