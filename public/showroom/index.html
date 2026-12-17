@@ -605,6 +605,8 @@ function governorAction(action){const g=m.generators.find(g=>g.id===inspectedGen
  if(action==="auto")input.value=Math.round(snap.generation[g.id]||0);
 }
 
+const SHOWROOM_TOUR_STEPS=["java","jakarta","ciputat","ibt","parung","distribution","parent","map","java","west","java","central","java","east","gresik","gt","gresikPlant","gresikGrid","map","east","paiton","paitonUnit","paitonPlant","map","java","madura","java","bali","java"];
+function showroomTourSteps(){return [...SHOWROOM_TOUR_STEPS]}
 function showTourStep(step){
  if(!tourMode||showroomPaused)return false;
  const stationTarget=id=>{const b=B(id);if(!isMap(page)||!b)return openStation(id);const [x,y]=page==="region"?localView([b.x,b.y,0,0],page,regionId):[b.x,b.y];const w=460,h=w*850/1920;zoomStation(id,null,[x-w/2,y-h/2,w,h])};
@@ -839,7 +841,7 @@ const wibDateFormat=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Jakarta",wee
 function paintClock(){const now=new Date();$("clockDate").textContent=wibDateFormat.format(now);$("clock").textContent=wibTimeFormat.format(now)}
 function render(){
  m.loadHour=wibHour();snap=solve(m,clock);updateAlarms();if(pending&&Date.now()>=pending.expires){controlEvent(m.devices[pending.id],"timeout",pending.on,pending.correlation,false,"Selection timeout");pending=null;commandStatus="Selection timeout";dismissCommandDialog();faceplate();showCommandWarning("Selection expired","Selection timed out. Select the command again.")}
- $("title").textContent={java:"Java–Madura–Bali Grid SAS Simulation Demo",region:REGIONS[regionId].title,station:stationName(B(station)),bay:stationName(B(station)),plant:m.generators.find(g=>g.id===plantId)?.name+" · Generation overview",unit:m.generators.find(g=>g.id===plantId)?.name+" · "+(m.generators.find(g=>g.id===plantId)?.units.find(u=>u.id===plantUnit)?.label||plantUnit)}[page];$("stationContext").textContent=page==="bay"?bayName(G())+" / "+G().id+(warningFocus?.sid===station&&warningFocus?.group===G().id&&flowWarning(snap.flows[warningFocus.id])?" · "+warningReason(snap.flows[warningFocus.id]):""):page==="station"?S().kv+" kV":"";$("title").classList.toggle("station-title",page==="station"||page==="bay"||page==="plant"||page==="unit");$("stationContext").classList.toggle("bay-heading",page==="bay");paintClock();
+ $("title").textContent={java:"Java–Madura–Bali Grid SAS Simulation Demo",region:REGIONS[regionId].title,station:stationName(B(station)),bay:stationName(B(station)),plant:m.generators.find(g=>g.id===plantId)?.name+" · Generation overview",unit:m.generators.find(g=>g.id===plantId)?.name+" · "+(m.generators.find(g=>g.id===plantId)?.units.find(u=>u.id===plantUnit)?.label.replace(/^UNIT /,"Unit ")||plantUnit)}[page];$("stationContext").textContent=page==="bay"?bayName(G())+" / "+G().id+(warningFocus?.sid===station&&warningFocus?.group===G().id&&flowWarning(snap.flows[warningFocus.id])?" · "+warningReason(snap.flows[warningFocus.id]):""):page==="station"?S().kv+" kV":"";$("title").classList.toggle("station-title",page==="station"||page==="bay"||page==="plant"||page==="unit");$("stationContext").classList.toggle("bay-heading",page==="bay");paintClock();
  navButtons();document.querySelectorAll("nav [data-nav]").forEach(el=>el.classList.toggle("active",el.dataset.nav===page));$("annunciator").disabled=page==="java"||page==="region";paintLog();
  $("stationNav").disabled=false;$("stationNav").textContent=S().kv+" kV overall";$("bayNav").disabled=false;
  const tabs=page==="station"||page==="bay"?S().groups.map(g=>'<button data-bay="'+g.id+'" class="'+(page==="bay"&&g.id===G().id?"active":"")+'" data-hint="'+esc(bayName(g))+'">'+esc(bayName(g,true))+'</button>').join(""):"";if($("bayTabs").innerHTML!==tabs)$("bayTabs").innerHTML=tabs;
@@ -1063,5 +1065,12 @@ setInterval(()=>{clock++;paintClock();if(sessionUntil&&!sessionActive())logoutSe
  refreshDue ||= tapChanged||clock%5===0||!!(pending&&Date.now()>=pending.expires)||!!(genSelection&&Date.now()>=genSelection.until);
  if(refreshDue&&!interacting&&!zoomTarget&&!drag&&!cameraGoal){refreshDue=false;render()}
  if(detail)updateCountdown();if(clock%5===0)sampleTrends()
-},1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshDue=true});
+},1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshDue=true}); 
+// Direct Pages preview uses the same isolated tour as the wall-display shell.
+if(tourMode&&window===window.top&&new URLSearchParams(location.search).has("auto")){
+ let index=0,timer=0;const exit=()=>{clearTimeout(timer);cancelZoom();location.replace(location.pathname)};
+ const button=document.createElement("button");button.textContent="Exit auto tour";button.id="exitAutoTour";button.addEventListener("click",exit);$("presentation").after(button);
+ const next=()=>{if(!document.hidden){showTourStep(SHOWROOM_TOUR_STEPS[index]);index=(index+1)%SHOWROOM_TOUR_STEPS.length}timer=setTimeout(next,10000)};
+ timer=setTimeout(next,500);window.addEventListener("pagehide",()=>clearTimeout(timer),{once:true});document.addEventListener("keydown",e=>{if(e.key==="Escape")exit()});
+}
 </script></body></html>
